@@ -1,5 +1,6 @@
 use pyo3::prelude::*;
 
+mod alert_dialog;
 mod app;
 mod bridge;
 mod each;
@@ -13,10 +14,12 @@ mod signal;
 mod tree;
 #[cfg(not(target_os = "emscripten"))]
 mod tui;
+mod window;
 
 #[pymodule]
 fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
+    m.add_function(wrap_pyfunction!(alert_dialog::alert_dialog, m)?)?;
     m.add_function(wrap_pyfunction!(app::run, m)?)?;
     #[cfg(not(target_os = "emscripten"))]
     m.add_function(wrap_pyfunction!(tui::run_tui, m)?)?;
@@ -24,6 +27,10 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(signal::notify_all, m)?)?;
     m.add_function(wrap_pyfunction!(elements::element_kinds, m)?)?;
     m.add_class::<signal::Trigger>()?;
+    m.add_function(wrap_pyfunction!(window::quit, m)?)?;
+    m.add_function(wrap_pyfunction!(window::current_window, m)?)?;
+    m.add_class::<window::Window>()?;
+    m.add_class::<elements::VideoRef>()?;
     #[cfg(not(target_arch = "wasm32"))]
     m.add_class::<headless::Headless>()?;
     queue::register(m)?;

@@ -48,6 +48,22 @@ def test_poll_example():
         assert rows.index("Rust") < rows.index("Python")  # 9 votes beat 8
 
 
+def test_video_example():
+    App = load_example("video")["App"]
+    with open(App) as app:
+        assert app.shows("loading · on_end 0×")
+        app.dispatch("player", "onLoad", duration=5.0, width=1280, height=720)
+        app.wait_for("text:on_load 1280 × 720 · on_end 0×")
+        app.dispatch("player", "onProgress", currentTime=2.5, duration=5.0)
+        app.wait_for("text:on_progress 2.5 / 5.0 s")
+        app.press("Play")
+        app.wait_for("Pause")
+        app.press("seek(0)")
+        assert app.seeks("player") == [0.0]
+        app.dispatch("player", "onEnd")
+        app.wait_for("text:on_load 1280 × 720 · on_end 1×")
+
+
 def test_monitor_example():
     Monitor = load_example("monitor")["Monitor"]
     with open(Monitor) as app:
@@ -82,6 +98,19 @@ def test_tasks_example():
         app.wait_for("2 left")
 
 
+def test_kanban_example():
+    Kanban = load_example("kanban")["Kanban"]
+    with open(Kanban, size=(900, 560)) as app:
+        assert app.shows("Buy milk") and app.texts().count("1 cards") == 3
+        app.press("id:right-1")
+        app.wait_for("0 cards")
+        app.wait_for("2 cards")
+        app.press("id:add")
+        app.wait_for("Card 4")
+        app.press("id:left-3")
+        app.wait_for("0 cards")
+
+
 def test_stopwatch_example():
     App = load_example("stopwatch")["App"]
     with open(App) as app:
@@ -104,6 +133,40 @@ def test_dashboard_example():
         app.wait_for("13 orders match")
         app.press("Customers")
         app.wait_for("text:/^Customers$/ >> nth=1")  # the header follows the sidebar
+
+
+def test_tabs_example():
+    App = load_example("tabs")["App"]
+    with open(App) as app:
+        assert app.shows("Visitors, sign-ups and conversion this week.")
+        app.press("Orders")
+        app.wait_for("Shipments on the way and recent deliveries.")
+        app.wait_for("Selected: Orders")
+        app.press("Billing")
+        app.wait_for("Invoices, plans and payment methods.")
+
+
+def test_radio_group_example():
+    App = load_example("radio_group")["App"]
+    with open(App) as app:
+        assert app.shows("Selected: Medium")
+        app.press("role:radio[Large]")
+        app.wait_for("Selected: Large")
+        app.press("Clear")
+        app.wait_for("Selected: None")
+        app.press("Reset")
+        app.wait_for("Selected: Medium")
+
+
+def test_slider_example():
+    App = load_example("slider")["App"]
+    with open(App) as app:
+        assert app.shows("40%")
+        assert app.shows("70%")
+        app.press("+5")
+        app.wait_for("45%")
+        app.press("Mute")
+        app.wait_for("0%")
 
 
 def test_counter_decorators_example():
@@ -285,10 +348,10 @@ def test_dataframe_example():
 def test_form_example():
     Form = load_example("form")["Form"]
     with open(Form) as app:
-        app.type_text("id:name", "Ada")
+        app.type_text("label:Name", "Ada")
         app.wait_for("Hello, Ada")
-        app.type_text("id:email", "ada@example.org")
-        app.type_text("id:password", "s3cret")
+        app.type_text("label:Email", "ada@example.org")
+        app.type_text("label:Password", "s3cret")
         app.type_text("id:email", "\n")
         app.wait_for("Welcome, Ada! We'll write to ada@example.org.")
         assert app.value("id:name") == ""

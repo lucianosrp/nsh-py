@@ -12,11 +12,18 @@ mod checkbox;
 mod image;
 mod input;
 mod progress;
+mod radio_group;
 mod scroll;
 mod select;
+mod slider;
 mod switch;
+mod tab;
+mod tabs;
 mod text;
+mod video;
 mod view;
+
+pub(crate) use video::VideoRef;
 
 /// Builds one element of a kind from its props and children.
 pub(crate) type Build =
@@ -28,10 +35,15 @@ const KINDS: &[(&str, Build)] = &[
     ("image", image::build),
     ("input", input::build),
     ("progress", progress::build),
+    ("radio_group", radio_group::build),
     ("scroll", scroll::build),
     ("select", select::build),
+    ("slider", slider::build),
     ("switch", switch::build),
+    ("tab", tab::build),
+    ("tabs", tabs::build),
     ("text", text::build),
+    ("video", video::build),
     ("view", view::build),
 ];
 

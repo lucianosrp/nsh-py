@@ -53,7 +53,7 @@ COMPONENT_PY = '''\
 
 from __future__ import annotations
 
-from nsh._element import Child, Element, StrProp, merge_class
+from nsh._element import Child, Element, Prop, merge_class
 from nsh.primitives import view
 
 CLASS = "rounded-md border border-border bg-card p-2 gap-2"
@@ -62,7 +62,7 @@ CLASS = "rounded-md border border-border bg-card p-2 gap-2"
 
 def {name}(
     *children: Child,
-    class_: StrProp | None = None,
+    class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:
     """A {name}: TODO what it shows, then `children`.
@@ -104,14 +104,14 @@ PRIMITIVE_PY = '''\
 
 from __future__ import annotations
 
-from nsh._element import Child, Element, Handler, StrProp, props
+from nsh._element import Child, Element, Handler, Prop, props
 
 KIND = "{name}"
 
 
 def {name}(
     *children: Child,
-    class_: StrProp | None = None,
+    class_: Prop[str] | None = None,
     on_press: Handler | None = None,
     test_id: str | None = None,
 ) -> Element:
@@ -139,7 +139,7 @@ pub(super) fn build(
 ) -> PyResult<AnyElement> {{
     // TODO: this is a plain `view` so the new kind builds and the tests pass.
     // Swap it for the NSH builder you want to wrap. NSH's source matches our
-    // pin: ~/.cargo/registry/src/index.crates.io-*/nsh-core-0.5.0/src/element/host.rs
+    // pin: ~/.cargo/registry/src/index.crates.io-*/nsh-core-0.7.0/src/element/host.rs
     let mut el = props::common(view(), props)?;
     for child in tree::children(py, children)? {{
         el = el.child(child);
@@ -268,7 +268,7 @@ def edit_primitives_init(text: str, name: str) -> str:
     at = after.start() if after else pairs[-1].end()
     text = text[:at] + block + text[at:]
 
-    m = re.search(r"^KINDS = frozenset\(\{(.*?)\}\)", text, re.S | re.M)
+    m = re.search(r"^KINDS = frozenset\(\s*\{(.*?)\}\s*\)", text, re.S | re.M)
     if not m:
         raise ScaffoldError("can't find `KINDS = frozenset({...})` in primitives/__init__.py")
     consts = sorted({*re.findall(r"_\w+", m.group(1)), const})
@@ -368,7 +368,7 @@ def next_steps(kind: str, name: str) -> str:
             f"  2. Extend tests/components/test_{name}.py.\n"
             f"  3. uv run pytest -q tests\n"
             f"  4. Look at it: add examples/{name}.py and run it with uv run python.\n"
-            f"  5. Open a PR with a screenshot (SPRINT.md has the checklist)."
+            f"  5. Open a PR with a screenshot (CONTRIBUTING.md has the checklist)."
         )
     return (
         f"Next:\n"
@@ -377,7 +377,7 @@ def next_steps(kind: str, name: str) -> str:
         f"  3. Extend tests/primitives/test_{name}.py.\n"
         f"  4. uv run pytest -q tests  (this rebuilds the extension)\n"
         f"  5. cargo fmt && cargo clippy -- -D warnings\n"
-        f"  6. Add examples/{name}.py, then open a PR (SPRINT.md has the checklist)."
+        f"  6. Add examples/{name}.py, then open a PR (CONTRIBUTING.md has the checklist)."
     )
 
 
