@@ -3,7 +3,7 @@
 nsh-py apps run in a browser: Pyodide runs the Python, and NSH's DOM
 backend renders it, with Python handlers, signals, `@nsh.computed`,
 `nsh.table`, `nsh.card` and timers. The same app file runs on desktop and
-on the web. NSH 0.7.0, Pyodide 314.0.7, stable Rust. Not a supported
+on the web. NSH 0.8.1, Pyodide 314.0.7, stable Rust. Not a supported
 target yet: no wheels, no CI.
 
 NSH 0.5.0 has our emscripten libc fix
@@ -55,6 +55,17 @@ and the stopwatch (a class component with `nsh.set_interval`). Earlier, on
 and `class_` update; in the poll, voting re-sorts the table and updates
 the vote count; `nsh.set_interval`/`set_timeout` fire, and
 `nsh.call_soon` called before the app starts runs once its pump does.
+
+## NSH 0.8.1 (2026-12-04)
+
+Upstream's `nsh.js` grew again (browser hosts for wasm-bindgen glue,
+stubs for unused intrinsics, `nsh_part_*` gates for the parts of
+`nsh/base` a runtime links). The new loading code all sits in the
+compile-it-ourselves branch of `Player.load`, so a three-way merge of our
+patch (0.7.0 → ours) onto 0.8.1's file applied with no conflicts. The
+part gates run after instantiation on both paths, so Pyodide-loaded
+modules register their parts too. The wheel is 7.9 MB. Checked in a
+browser: the poll renders and voting re-sorts the table.
 
 ## NSH 0.7.0 (2026-11-25)
 
