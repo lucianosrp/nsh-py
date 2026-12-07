@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import Any, Literal, get_args
 
 from nsh import _core
 
 logger = logging.getLogger("nsh")
 
-PLATFORMS = ("native", "web", "tui")
+Platform = Literal["native", "web", "tui"]
 """What `nsh.run(platform=...)` accepts (`None` means native)."""
+
+PLATFORMS = get_args(Platform)
+"""The values of `Platform`, for checking at run time."""
 
 
 def report_exception(exc: BaseException) -> None:
@@ -33,7 +36,7 @@ def run(
     size: tuple[int, int] = (480, 640),
     app_id: str = "dev.nsh_py.app",
     reload: bool = False,
-    platform: str | None = None,
+    platform: Platform | None = None,
 ) -> None:
     """Open a window showing `root` and run until it closes.
 

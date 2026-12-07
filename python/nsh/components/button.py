@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from nsh._element import Element, Handler, Prop, merge_class, props
 from nsh.primitives import text
 from nsh.primitives.view import KIND as VIEW
@@ -9,6 +11,12 @@ from nsh.primitives.view import KIND as VIEW
 _BASE_CLASS = "flex-row items-center justify-center rounded-md"
 _STATE_CLASS = "active:opacity-80 disabled:opacity-50"
 _LABEL_BASE_CLASS = "font-medium"
+
+ButtonVariant = Literal["default", "secondary", "outline", "ghost", "destructive"]
+"""What `button(variant=...)` accepts."""
+
+ButtonSize = Literal["sm", "md", "lg"]
+"""What `button(size=...)` accepts."""
 
 _VARIANTS = {
     "default": ("bg-primary hover:opacity-90", "text-primary-foreground"),
@@ -45,8 +53,8 @@ def button(
     label: Prop[str],
     *,
     on_press: Handler | None = None,
-    variant: str = "default",
-    size: str = "md",
+    variant: ButtonVariant = "default",
+    size: ButtonSize = "md",
     class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:
