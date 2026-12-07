@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from os import PathLike
-from typing import Any
+from typing import Any, Literal, get_args
 
 from nsh._element import Element, Prop, props
 
 KIND = "image"
 
-FITS = frozenset({"contain", "cover", "fill", "none", "scale-down", "stretch", "center"})
+Fit = Literal["contain", "cover", "fill", "none", "scale-down", "stretch", "center"]
 """How the picture fits its box. CSS names (`contain`, `cover`, `fill`,
 `none`, `scale-down`) and NSH's `stretch` (`fill`) and `center` (`none`)."""
+
+FITS = frozenset(get_args(Fit))
+"""The values of `Fit`, for checking at run time."""
 
 Src = str | PathLike[str] | bytes | bytearray | Callable[[], Any]
 """A path, URL, image bytes, or a callable returning one (a binding)."""
@@ -22,7 +25,7 @@ def image(
     src: Src,
     *,
     alt: Prop[str] | None = None,
-    fit: Prop[str] | None = None,
+    fit: Prop[Fit] | None = None,
     class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:

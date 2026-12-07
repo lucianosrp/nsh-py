@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from nsh._element import Element, Prop, merge_class
 from nsh.primitives import text, view
 
@@ -9,6 +11,9 @@ CLASS = "self-start flex-row items-center rounded-full border px-2.5 py-0.5"
 """The badge's own classes; the caller's `class_` comes after and wins."""
 
 LABEL_CLASS = "text-xs font-semibold"
+
+BadgeVariant = Literal["default", "secondary", "outline", "destructive"]
+"""What `badge(variant=...)` accepts."""
 
 _VARIANTS = {
     "default": ("border-transparent bg-primary", "text-primary-foreground"),
@@ -21,7 +26,7 @@ _VARIANTS = {
 def badge(
     label: Prop[str],
     *,
-    variant: str = "default",
+    variant: BadgeVariant = "default",
     class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:

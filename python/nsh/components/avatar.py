@@ -6,6 +6,8 @@ show `nsh.image` instead.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from nsh._element import Element, Prop, merge_class
 from nsh.primitives import image, text, view
 from nsh.primitives.image import Src
@@ -15,6 +17,9 @@ CLASS = "rounded-full bg-muted items-center justify-center overflow-hidden"
 
 INITIALS_CLASS = "font-medium text-muted-foreground"
 """The initials' classes (centred by the avatar's `items-center justify-center`)."""
+
+AvatarSize = Literal["sm", "md", "lg"]
+"""What `avatar(size=...)` accepts."""
 
 SIZES = {
     "sm": "h-8 w-8 text-xs",
@@ -38,7 +43,7 @@ def initials(name: str) -> str:
 def avatar(
     name: Prop[str],
     *,
-    size: str = "md",
+    size: AvatarSize = "md",
     src: Src | None = None,
     alt: Prop[str] | None = None,
     class_: Prop[str] | None = None,

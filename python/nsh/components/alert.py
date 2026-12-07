@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from nsh._element import Child, Element, Prop, merge_class
 from nsh.primitives import text, view
 
@@ -17,6 +19,9 @@ DESTRUCTIVE_CLASS = f"{BASE_CLASS} border-destructive/40 bg-destructive/10 text-
 TITLE_CLASS = "text-lg font-semibold"
 DESCRIPTION_CLASS = "text-sm"
 
+AlertVariant = Literal["default", "destructive"]
+"""What `alert(variant=...)` accepts."""
+
 VARIANT_CLASSES = {"default": DEFAULT_CLASS, "destructive": DESTRUCTIVE_CLASS}
 """The supported variants and their complete root classes."""
 
@@ -25,7 +30,7 @@ def alert(
     title: Prop[str],
     *children: Child,
     description: Prop[str] | None = None,
-    variant: str = "default",
+    variant: AlertVariant = "default",
     class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:

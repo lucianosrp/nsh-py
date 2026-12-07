@@ -8,7 +8,7 @@ from typing import Any, NamedTuple
 
 from nsh import _core
 from nsh._element import Element, Handler, Prop, props
-from nsh.primitives.image import FITS
+from nsh.primitives.image import FITS, Fit
 
 KIND = "video"
 
@@ -51,7 +51,7 @@ def video(
     rate: Prop[float] | None = None,
     repeat: Prop[bool] | None = None,
     controls: Prop[bool] | None = None,
-    fit: Prop[str] | None = None,
+    fit: Prop[Fit] | None = None,
     progress_interval: Prop[float] | None = None,
     on_load_start: Handler | None = None,
     on_load: Callable[[VideoInfo], Any] | None = None,
