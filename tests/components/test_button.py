@@ -23,7 +23,7 @@ def test_button_props():
         ("secondary", "bg-secondary", "text-secondary-foreground"),
         ("outline", "border-input", "text-foreground"),
         ("ghost", "hover:bg-accent", "text-foreground"),
-        ("destructive", "bg-destructive", "text-destructive-foreground"),
+        ("destructive", "bg-destructive", "text-white"),
     ],
 )
 def test_button_variants(variant, surface_class, label_class):
@@ -39,6 +39,22 @@ def test_button_variants(variant, surface_class, label_class):
 def test_button_sizes(size, size_class):
     b = nsh.button("Go", size=size)
     assert size_class in b.props["class_"].split()
+
+
+@pytest.mark.parametrize(
+    ("size", "text_class"),
+    [("sm", "text-xs"), ("md", "text-sm"), ("lg", "text-base")],
+)
+def test_button_size_sets_label_text_size(size, text_class):
+    b = nsh.button("Go", size=size)
+    assert text_class in b.children[0].props["class_"].split()
+
+
+@pytest.mark.parametrize("variant", ["default", "secondary", "outline", "ghost", "destructive"])
+def test_button_variant_has_one_hover_effect(variant):
+    b = nsh.button("Go", variant=variant)
+    hovers = [c for c in b.props["class_"].split() if c.startswith("hover:")]
+    assert len(hovers) == 1
 
 
 @pytest.mark.parametrize(
