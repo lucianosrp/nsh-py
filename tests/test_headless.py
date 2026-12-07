@@ -362,24 +362,39 @@ def test_form_example():
         app.wait_for("Hello, Bo")
         assert app.shows("Welcome, Ada! We'll write to ada@example.org.")
 
+
 def test_settings_example():
     Settings = load_example("settings")["SettingsPage"]
     with open(Settings) as app:
+        assert app.shows("Not saved yet")
         app.type_text("id:email", "test@example.com")
         app.type_text("id:username", "johnsmith")
+        assert app.value("id:email") == "test@example.com"
         app.press("id:toggle1")
-        app.press("id:toggle2")
         app.press("id:toggle3")
-        app.press("id:checkbox1")
-        app.press("id:checkbox2")
+        app.press("id:checkbox1")  # on
+        app.press("id:checkbox2")  # on by default: now off
 
-        with pytest.raises(RuntimeError):
+        # The dangerous setting stays locked until the danger zone unlocks it.
+        with pytest.raises(RuntimeError, match="is disabled"):
             app.press("id:checkbox3")
-
-        # NOTE: id:togglebutton enables id:checkbox3
-        app.press("id:togglebutton")
+        app.press("Enable dangerous setting")
+        app.wait_for("Disable dangerous setting")
         app.press("id:checkbox3")
 
+        app.press("id:difficulty")
+        app.press("role:option[Hard]")
+
         app.press("id:savebutton")
-        # app.press("id:deletebutton")
-        app.press("id:quitbutton")
+        app.wait_for("Saved johnsmith on Hard: 2 of 3 settings, 2 of 3 options")
+
+        app.press("id:togglebutton")  # locks it again
+        app.wait_for("Enable dangerous setting")
+        with pytest.raises(RuntimeError, match="is disabled"):
+            app.press("id:checkbox3")
+
+        app.press("id:deletebutton")
+        app.wait_for("Account deleted")
+        assert app.value("id:email") == ""
+        assert app.value("id:username") == ""
+        app.press("id:quitbutton")  # headless has no app to end: it only has to get there
