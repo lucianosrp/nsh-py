@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from nsh._element import Element, Handler, StrProp, merge_class, props
+from nsh._element import Element, Handler, Prop, merge_class, props
 from nsh.primitives import text
 from nsh.primitives.view import KIND as VIEW
 
@@ -30,12 +30,12 @@ _SIZES = {
 
 
 def button(
-    label: StrProp,
+    label: Prop[str],
     *,
     on_press: Handler | None = None,
     variant: str = "default",
     size: str = "md",
-    class_: StrProp | None = None,
+    class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:
     """A button showing `label`; `on_press` runs when it is pressed.
