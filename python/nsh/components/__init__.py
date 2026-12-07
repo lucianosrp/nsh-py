@@ -7,6 +7,7 @@ See CONTRIBUTING.md ("Add a component").
 """
 
 from nsh.components.alert import alert
+from nsh.components.avatar import avatar
 from nsh.components.badge import badge
 from nsh.components.button import button
 from nsh.components.card import card
@@ -15,4 +16,14 @@ from nsh.components.separator import separator
 from nsh.components.skeleton import skeleton
 from nsh.components.table import table
 
-__all__ = ["alert", "badge", "button", "card", "field", "separator", "skeleton", "table"]
+__all__ = [
+    "alert",
+    "avatar",
+    "badge",
+    "button",
+    "card",
+    "field",
+    "separator",
+    "skeleton",
+    "table",
+]
