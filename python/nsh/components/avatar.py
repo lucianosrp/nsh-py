@@ -6,7 +6,7 @@ show `nsh.image` instead.
 
 from __future__ import annotations
 
-from nsh._element import Element, StrProp, merge_class
+from nsh._element import Element, Prop, merge_class
 from nsh.primitives import image, text, view
 from nsh.primitives.image import Src
 
@@ -36,12 +36,12 @@ def initials(name: str) -> str:
 
 
 def avatar(
-    name: str,
+    name: Prop[str],
     *,
     size: str = "md",
     src: Src | None = None,
-    alt: StrProp | None = None,
-    class_: StrProp | None = None,
+    alt: Prop[str] | None = None,
+    class_: Prop[str] | None = None,
     test_id: str | None = None,
 ) -> Element:
     """A round avatar with initials, or a picture when `src` is given.
@@ -50,14 +50,17 @@ def avatar(
     Lovelace")` → "AL"), or `?` when empty. `size` is `"sm"`, `"md"` or
     `"lg"`. `src` shows `nsh.image` instead, with `alt` (default `name`)
     as the screen-reader label. `class_` adds Tailwind classes after the
-    default look, so they win.
+    default look, so they win. `name`, `alt` and `class_` each take a
+    string or a callable (a binding).
 
         nsh.avatar("Ada Lovelace")
-        nsh.avatar("Ada Lovelace", size="lg", class_="border border-border")
+        nsh.avatar(lambda: user().name, size="lg", class_="border border-border")
         nsh.avatar("Ada Lovelace", src="examples/assets/dot.png")
+
+    Raises `ValueError` for an unknown size.
     """
     if size not in SIZES:
-        raise ValueError(f"unknown size {size!r}; use sm, md or lg")
+        raise ValueError(f"Unknown avatar size {size!r}; choose from {', '.join(SIZES)}")
     box = f"{CLASS} {SIZES[size]}"
     if src is not None:
         return image(
@@ -67,7 +70,10 @@ def avatar(
             test_id=test_id,
         )
     return view(
-        text(initials(name), class_=INITIALS_CLASS),
+        text(
+            (lambda: initials(name())) if callable(name) else initials(name),
+            class_=INITIALS_CLASS,
+        ),
         class_=merge_class(box, class_),
         test_id=test_id,
     )

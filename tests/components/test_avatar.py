@@ -70,3 +70,24 @@ def test_avatar_shows_initials():
 def test_avatar_empty_shows_question_mark():
     with open(lambda: nsh.avatar("")) as app:
         assert app.shows("?")
+
+
+def test_avatar_initials_follow_a_name_binding():
+    def App():
+        name = nsh.signal("Ada Lovelace")
+        return nsh.view(
+            nsh.avatar(name),
+            nsh.button("Rename", on_press=lambda: name.set("Grace Hopper")),
+        )
+
+    with open(App) as app:
+        assert app.shows("AL")
+        app.press("Rename")
+        app.wait_for("GH")
+        assert not app.shows("AL")
+
+
+def test_avatar_image_alt_defaults_to_a_name_binding():
+    name = nsh.signal("Ada Lovelace")
+    el = nsh.avatar(name, src="examples/assets/dot.png")
+    assert el.props["alt"] is name
