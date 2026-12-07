@@ -5,25 +5,26 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from nsh._element import BoolProp, Element, IntProp, StrProp, props
+from nsh._element import Element, Prop, props
 from nsh._signals import Signal
 
 KIND = "input"
 
 
 def input(  # noqa: A001
-    value: StrProp | None = None,
+    value: Prop[str] | None = None,
     *,
-    placeholder: StrProp | None = None,
+    placeholder: Prop[str] | None = None,
+    accessibility_label: Prop[str] | None = None,
     on_change: Callable[[str], Any] | None = None,
     on_submit: Callable[[str], Any] | None = None,
-    class_: StrProp | None = None,
+    class_: Prop[str] | None = None,
     test_id: str | None = None,
-    disabled: BoolProp | None = None,
-    readonly: BoolProp | None = None,
-    masked: BoolProp | None = None,
-    max_length: IntProp | None = None,
-    multiline: BoolProp | None = None,
+    disabled: Prop[bool] | None = None,
+    readonly: Prop[bool] | None = None,
+    masked: Prop[bool] | None = None,
+    max_length: Prop[int] | None = None,
+    multiline: Prop[bool] | None = None,
 ) -> Element:
     """A text field.
 
@@ -40,6 +41,9 @@ def input(  # noqa: A001
     `on_change(text)` runs on every edit and `on_submit(text)` when the user
     presses Enter (in a one-line field; in a `multiline` field Enter adds
     a line). An exception they raise is logged and the app keeps running.
+
+    `accessibility_label` names the input for assistive technology. Pass a
+    string or a callable that returns the current name.
 
     `disabled` greys the field out (`disabled:` styles) and blocks edits.
     `readonly` also blocks edits, but the field keeps its ordinary look:
@@ -63,6 +67,7 @@ def input(  # noqa: A001
         props(
             value=value,
             placeholder=placeholder,
+            accessibility_label=accessibility_label,
             on_change=on_change,
             on_submit=on_submit,
             class_=class_,

@@ -13,10 +13,14 @@ from nsh.primitives.input import KIND as _INPUT
 from nsh.primitives.input import input
 from nsh.primitives.progress import KIND as _PROGRESS
 from nsh.primitives.progress import progress
+from nsh.primitives.radio_group import KIND as _RADIO_GROUP
+from nsh.primitives.radio_group import radio_group
 from nsh.primitives.scroll import KIND as _SCROLL
 from nsh.primitives.scroll import scroll
 from nsh.primitives.select import KIND as _SELECT
 from nsh.primitives.select import select
+from nsh.primitives.slider import KIND as _SLIDER
+from nsh.primitives.slider import slider
 from nsh.primitives.switch import KIND as _SWITCH
 from nsh.primitives.switch import switch
 from nsh.primitives.tab import KIND as _TAB
@@ -39,8 +43,10 @@ KINDS = frozenset(
         _IMAGE,
         _INPUT,
         _PROGRESS,
+        _RADIO_GROUP,
         _SCROLL,
         _SELECT,
+        _SLIDER,
         _SWITCH,
         _TAB,
         _TABS,
@@ -57,8 +63,10 @@ __all__ = [
     "image",
     "input",
     "progress",
+    "radio_group",
     "scroll",
     "select",
+    "slider",
     "switch",
     "tab",
     "tabs",
