@@ -546,3 +546,22 @@ def test_the_apps_own_logging_setup_wins(bare_logging):
     logging.getLogger().addHandler(logging.NullHandler())
     show_messages()
     assert nsh_logger.handlers == []
+
+
+def test_controls_keep_their_values_apart(tmp_path):
+    def write(*controls):
+        script.write_text(
+            f"import nsh\ndef App():\n    return nsh.view({', '.join(controls)})\nnsh.run(App)\n"
+        )
+
+    agree, more = 'nsh.checkbox("Agree")', 'nsh.popover(nsh.button("More"), "Panel")'
+    script = tmp_path / "app.py"
+    write(agree)
+    reloader = Reloader(script)
+    with open(reloader.root(), desktop=True) as app:
+        app.press("Agree")
+        write(more, agree)  # both keep a bool
+        nsh.call_soon(reloader.reload)
+        app.wait_for("More")
+        assert not app.shows("Panel")
+        assert app.shows("✓")
