@@ -398,3 +398,66 @@ def test_settings_example():
         assert app.value("id:email") == ""
         assert app.value("id:username") == ""
         app.press("id:quitbutton")  # headless has no app to end: it only has to get there
+
+
+def test_press_key_goes_where_the_focus_is():
+    pressed = []
+    app = nsh.view(
+        nsh.button("One", on_press=lambda: pressed.append(1)),
+        nsh.button("Two", on_press=lambda: pressed.append(2)),
+    )
+    with open(app, desktop=True) as app:
+        app.press_key("tab")
+        app.press_key("tab")
+        app.press_key("enter")
+        assert pressed == [2]
+
+
+def test_hover_needs_a_mouse():
+    with open(lambda: nsh.text("Hi"), desktop=True) as app:
+        app.hover("Hi")
+    with open(lambda: nsh.text("Hi")) as app, pytest.raises(RuntimeError):
+        app.hover("Hi")
+
+
+def test_wait_gone():
+    shown = nsh.signal(True)
+    with open(lambda: nsh.view(lambda: "Here" if shown() else None)) as app:
+        with pytest.raises(TimeoutError):
+            app.wait_gone("Here", timeout=0.05)
+        shown.set(False)
+        app.wait_gone("Here")
+        assert app.texts() == []
+
+
+def test_actions_see_what_the_test_just_set():
+    more, pressed = nsh.signal(False), []
+
+    def late():
+        if not more():
+            return None
+        time.sleep(0.1)  # on the engine thread: a machine that is busy
+        return nsh.button("More", on_press=lambda: pressed.append(True))
+
+    with open(lambda: nsh.view(late)) as app:
+        more.set(True)
+        app.press("More")
+    assert pressed == [True]
+
+
+def test_actions_reach_an_app_that_never_rests():
+    ticks, pressed_at = nsh.signal(0), []
+
+    def App():
+        timer = nsh.set_interval(0.01, lambda: ticks.update(lambda n: n + 1))
+
+        def stop():
+            pressed_at.append(time.perf_counter())
+            timer.cancel()
+
+        return nsh.view(nsh.text(lambda: f"{ticks()} ticks"), nsh.button("Stop", on_press=stop))
+
+    with open(App) as app:
+        start = time.perf_counter()
+        app.press("Stop")
+    assert pressed_at[0] - start < 1  # it waited 2 s for the app to rest
