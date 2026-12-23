@@ -28,6 +28,7 @@ from nsh.components import (
 )
 from nsh.primitives import (
     checkbox,
+    combobox,
     data_table,
     image,
     input,
@@ -69,6 +70,7 @@ __all__ = [
     "call_soon",
     "card",
     "checkbox",
+    "combobox",
     "computed",
     "current_window",
     "data_table",

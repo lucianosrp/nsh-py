@@ -55,7 +55,7 @@ fn items(value: &Bound<'_, PyAny>) -> PyResult<Vec<SelectItem>> {
         .collect())
 }
 
-fn items_binding(value: &Bound<'_, PyAny>) -> PyResult<Reactive<Vec<SelectItem>>> {
+pub(super) fn items_binding(value: &Bound<'_, PyAny>) -> PyResult<Reactive<Vec<SelectItem>>> {
     if value.is_callable() {
         let f = value.clone().unbind();
         Ok(Reactive::Bound(Rc::new(move || {

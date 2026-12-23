@@ -9,6 +9,7 @@ use nsh_core::prelude::*;
 use pyo3::{prelude::*, types::PyDict};
 
 mod checkbox;
+mod combobox;
 mod data_table;
 mod image;
 mod input;
@@ -36,6 +37,7 @@ pub(crate) type Build =
 /// Every kind, by the name Python's `Element.kind` uses.
 const KINDS: &[(&str, Build)] = &[
     ("checkbox", checkbox::build),
+    ("combobox", combobox::build),
     ("data_table", data_table::build),
     ("image", image::build),
     ("input", input::build),
