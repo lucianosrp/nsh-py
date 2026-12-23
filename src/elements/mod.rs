@@ -21,6 +21,7 @@ mod radio_group;
 mod scroll;
 mod select;
 mod slider;
+mod split_view;
 mod switch;
 mod tab;
 mod tabs;
@@ -50,6 +51,7 @@ const KINDS: &[(&str, Build)] = &[
     ("scroll", scroll::build),
     ("select", select::build),
     ("slider", slider::build),
+    ("split_view", split_view::build),
     ("switch", switch::build),
     ("tab", tab::build),
     ("tabs", tabs::build),
