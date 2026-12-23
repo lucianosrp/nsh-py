@@ -15,6 +15,7 @@ from nsh.components.button import button
 from nsh.components.card import card
 from nsh.components.field import field
 from nsh.components.line_chart import line_chart
+from nsh.components.metric import metric
 from nsh.components.pie_chart import pie_chart
 from nsh.components.scatter_chart import scatter_chart
 from nsh.components.separator import separator
@@ -31,6 +32,7 @@ __all__ = [
     "card",
     "field",
     "line_chart",
+    "metric",
     "pie_chart",
     "scatter_chart",
     "separator",
