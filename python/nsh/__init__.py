@@ -9,7 +9,22 @@ from nsh._engine import Effect, Timer, call_soon, effect, set_interval, set_time
 from nsh._runtime import run
 from nsh._signals import Computed, Signal, computed, signal
 from nsh._window import Window, current_window, quit
-from nsh.components import alert, avatar, badge, button, card, field, separator, skeleton, table
+from nsh.components import (
+    alert,
+    area_chart,
+    avatar,
+    badge,
+    bar_chart,
+    button,
+    card,
+    field,
+    line_chart,
+    pie_chart,
+    scatter_chart,
+    separator,
+    skeleton,
+    table,
+)
 from nsh.primitives import (
     checkbox,
     data_table,
@@ -44,8 +59,10 @@ __all__ = [
     "__version__",
     "alert",
     "alert_dialog",
+    "area_chart",
     "avatar",
     "badge",
+    "bar_chart",
     "button",
     "call_soon",
     "card",
@@ -58,10 +75,13 @@ __all__ = [
     "field",
     "image",
     "input",
+    "line_chart",
+    "pie_chart",
     "progress",
     "quit",
     "radio_group",
     "run",
+    "scatter_chart",
     "scroll",
     "select",
     "separator",

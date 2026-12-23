@@ -7,22 +7,32 @@ See CONTRIBUTING.md ("Add a component").
 """
 
 from nsh.components.alert import alert
+from nsh.components.area_chart import area_chart
 from nsh.components.avatar import avatar
 from nsh.components.badge import badge
+from nsh.components.bar_chart import bar_chart
 from nsh.components.button import button
 from nsh.components.card import card
 from nsh.components.field import field
+from nsh.components.line_chart import line_chart
+from nsh.components.pie_chart import pie_chart
+from nsh.components.scatter_chart import scatter_chart
 from nsh.components.separator import separator
 from nsh.components.skeleton import skeleton
 from nsh.components.table import table
 
 __all__ = [
     "alert",
+    "area_chart",
     "avatar",
+    "bar_chart",
     "badge",
     "button",
     "card",
     "field",
+    "line_chart",
+    "pie_chart",
+    "scatter_chart",
     "separator",
     "skeleton",
     "table",
