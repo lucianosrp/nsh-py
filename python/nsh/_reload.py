@@ -27,6 +27,7 @@ from typing import Any
 from nsh import _engine, _signals
 from nsh._each import each
 from nsh._signals import Signal, signal
+from nsh.primitives._value import two_way
 
 logger = logging.getLogger("nsh")
 
@@ -127,6 +128,8 @@ class _Keeper:
         grouped by its instance."""
         if where is None:
             frame = sys._getframe(2)  # the caller of nsh.signal
+            if frame.f_code is two_way.__code__:
+                frame = frame.f_back  # the control that keeps its value in it
             code = frame.f_code
             name = f"{code.co_filename}:{getattr(code, 'co_qualname', code.co_name)}"
         else:

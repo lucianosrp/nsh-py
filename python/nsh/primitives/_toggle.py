@@ -6,7 +6,8 @@ from collections.abc import Callable
 from typing import Any
 
 from nsh._element import Prop
-from nsh._signals import Signal, signal
+from nsh._signals import Signal
+from nsh.primitives._value import two_way
 
 
 def state(
@@ -20,17 +21,7 @@ def state(
     - a bool (or `None`, off): the first value of a signal of the toggle's
       own, so it still toggles; a press sets it, then calls `on_change`.
     """
-    if callable(checked) and not isinstance(checked, Signal):
-        return checked, on_change
-    own = checked if isinstance(checked, Signal) else signal(bool(checked))
-    if on_change is None:
-        return own, own.set
-
-    def changed(value: bool) -> None:
-        own.set(value)
-        on_change(value)
-
-    return own, changed
+    return two_way(checked if callable(checked) else bool(checked), on_change)
 
 
 def check_label(name: str, label: object) -> None:
