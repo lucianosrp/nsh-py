@@ -26,22 +26,12 @@ thread_local! {
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-/// Runs `job` on the engine thread: now when called there, else posted.
-/// With no app running there is nothing to act on, so it is dropped.
-fn on_engine(job: impl FnOnce() + Send + 'static) {
-    if bridge::in_engine() {
-        job();
-    } else {
-        let _ = queue::post(Box::new(job));
-    }
-}
-
 /// Quits the app, as the Quit menu item does: its windows close and
 /// `nsh.run` returns (on Windows, NSH 0.6.1's `run_app` ends the process
 /// instead). Safe from any thread; does nothing with no app.
 #[pyfunction]
 pub(crate) fn quit() {
-    on_engine(desktop::quit);
+    queue::on_engine(desktop::quit);
 }
 
 /// The window the calling code renders in. Only on the engine thread,
@@ -78,7 +68,7 @@ pub(crate) struct Window {
 impl Window {
     fn act(&self, f: fn(&WindowRef)) {
         let id = self.id;
-        on_engine(move || {
+        queue::on_engine(move || {
             let window = WINDOWS.with_borrow(|w| w.get(&id).cloned());
             if let Some(window) = window {
                 f(&window);

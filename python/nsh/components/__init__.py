@@ -21,8 +21,10 @@ from nsh.components.scatter_chart import scatter_chart
 from nsh.components.separator import separator
 from nsh.components.skeleton import skeleton
 from nsh.components.table import table
+from nsh.components.toast import Toast, toast
 
 __all__ = [
+    "Toast",
     "alert",
     "area_chart",
     "avatar",
@@ -38,4 +40,5 @@ __all__ = [
     "separator",
     "skeleton",
     "table",
+    "toast",
 ]

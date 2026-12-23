@@ -108,6 +108,16 @@ pub(crate) fn post(job: Job) -> Result<(), Job> {
     Ok(())
 }
 
+/// Runs `job` on the engine thread: now when called there, else posted.
+/// With no app running there is nothing to act on, so it is dropped.
+pub(crate) fn on_engine(job: impl FnOnce() + Send + 'static) {
+    if bridge::in_engine() {
+        job();
+    } else {
+        let _ = post(Box::new(job));
+    }
+}
+
 /// Starts the pump. Called on the engine thread by the root component, so
 /// the pump ends with the app (and its effects, made by jobs, belong to the
 /// root).

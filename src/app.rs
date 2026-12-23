@@ -108,7 +108,10 @@ fn python_root(root: Py<PyAny>) -> AnyElement {
         "flex-1 bg-background text-foreground",
     )));
     match made {
-        Some(children) => page.child(children).into_element(),
+        Some(children) => page
+            .child(children)
+            .child(crate::toast::layer())
+            .into_element(),
         None => {
             page.app_class(Some(SharedString::from("flex-1 bg-background p-8 gap-2")))
                 .child(text("The app's root raised an exception").app_class(Some(

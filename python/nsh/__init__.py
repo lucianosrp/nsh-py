@@ -10,6 +10,7 @@ from nsh._runtime import run
 from nsh._signals import Computed, Signal, computed, signal
 from nsh._window import Window, current_window, quit
 from nsh.components import (
+    Toast,
     alert,
     area_chart,
     avatar,
@@ -25,6 +26,7 @@ from nsh.components import (
     separator,
     skeleton,
     table,
+    toast,
 )
 from nsh.primitives import (
     checkbox,
@@ -57,6 +59,7 @@ __all__ = [
     "Element",
     "Signal",
     "Timer",
+    "Toast",
     "Video",
     "VideoInfo",
     "VideoProgress",
@@ -105,6 +108,7 @@ __all__ = [
     "table",
     "tabs",
     "text",
+    "toast",
     "video",
     "view",
 ]
