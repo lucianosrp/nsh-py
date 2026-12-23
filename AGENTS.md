@@ -47,7 +47,7 @@ Or just `uv run python examples/counter.py` / `uv run pytest`: uv builds the ext
 Linux needs GTK 4.14+, GStreamer 1.x (core + plugins-base: NSH 0.5's Linux backend links it) and glibc 2.39 or newer (Ubuntu 24.04+, Debian 13, Fedora 40+, Arch), plus clang/libclang. Ubuntu 22.04 and Debian 12 are too old.
 
 ## Where code goes
-Behaviour in Rust, look and composition in Python: `python/nsh/components/` (Python only), `python/nsh/primitives/<kind>.py` ↔ `src/elements/<kind>.rs` (registered in `KINDS`), core = `_element/_signals/_runtime/testing` + `bridge/signal/app/headless`. Details: `docs/architecture.md`. Gotcha: `nsh.primitives.view` is the function (package re-export shadows the module); import module names from the module (`from nsh.primitives.view import KIND`).
+Behaviour in Rust, look and composition in Python: `python/nsh/components/` (Python only), `python/nsh/primitives/<kind>.py` ↔ `src/elements/<kind>.rs` (registered in `KINDS`), core = `_element/_signals/_runtime/testing` + `bridge/signal/app/headless`; data = `_data` (any tabular data as columns), `_charts/` + `src/kernels.rs`, timed by `benchmarks/data.py`. Details: `docs/architecture.md`. Gotcha: `nsh.primitives.view` is the function (package re-export shadows the module); import module names from the module (`from nsh.primitives.view import KIND`).
 
 ## Python API direction (draft)
 ```python

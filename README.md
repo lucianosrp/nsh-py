@@ -51,7 +51,7 @@ def Monitor():
 nsh.run(Monitor, title="Monitor")
 ```
 
-More in [`examples/`](examples/): a focus timer, a task list, a poll, a DataFrame viewer.
+More in [`examples/`](examples/): a focus timer, a task list, a poll, a sales dashboard, a DataFrame viewer.
 
 ## Features
 
@@ -60,9 +60,45 @@ More in [`examples/`](examples/): a focus timer, a task list, a poll, a DataFram
 - **Native, not a web view:** NSH draws with each platform's own views, so apps start fast and feel at
   home.
 - **Styled with Tailwind classes:** `class_="p-4 gap-2 rounded-xl"`, with a light and dark theme. Ready-made
-  components (`card`, `table`, `button`, `checkbox`, `switch`, `progress`, `input`) look right out of the box.
+  components (`card`, `button`, `select`, `date_picker`, `popover`, `toast`, `tabs`...) look right out of the box.
+- **Made for data:** tables of a million rows and interactive charts, straight from pandas, Polars or plain Python.
 - **Tested headless:** `nsh.testing` runs your app without a window, so pytest can press buttons and type text
   in CI.
+
+## Data apps
+
+Give a table and some charts the same DataFrame, and a filter over it updates them all:
+
+```python
+import nsh
+
+def Dashboard():
+    region = nsh.signal("All")
+
+    @nsh.computed
+    def data():                          # SALES is a pandas DataFrame
+        return SALES if region() == "All" else SALES[SALES["region"] == region()]
+
+    return nsh.view(
+        nsh.select(region, options=["All", "North", "South"]),
+        nsh.metric("Revenue", lambda: data()["revenue"].sum(), format="${:,.0f}"),
+        nsh.line_chart(data, x="date", y="revenue"),
+        nsh.bar_chart(data, x="product", y="revenue"),
+        nsh.data_table(data),            # scrolls, sorts and selects 1,000,000 rows
+        class_="p-6 gap-4",
+    )
+```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dashboard-dark.png">
+  <img width="1000" alt="A sales dashboard: filters, three numbers with their trends, a line chart by region with a tooltip, a bar chart, a donut and a table of orders." src="docs/images/sales-dashboard-light.png">
+</picture>
+
+That one is [`examples/sales_dashboard.py`](examples/sales_dashboard.py). Rows are read as they come into
+view and charts are grouped in Rust, so 100,000 of them scroll in under half a millisecond a frame. Polars,
+NumPy and a plain list of dicts work too: no library is required. The guide: [**Data apps**](docs/data-apps.md).
+
+## The basics
 
 The smallest app is a counter:
 

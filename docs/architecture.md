@@ -19,6 +19,9 @@ python/nsh/
   _runtime.py          run(), report_exception()                             │ (maintainers)
   _engine.py           call_soon, effect, set_timeout, set_interval          │
   _window.py           quit(), current_window()                              │
+  _data.py             any tabular data as columns                           │
+  _format.py           how values print                                      │
+  _charts/             what the charts share: series, axes, legend, colours  │
   testing.py           headless apps for tests                               ┘
 src/
   elements/            one file per kind (view.rs, text.rs); mod.rs has the KINDS table
@@ -31,6 +34,8 @@ src/
   schedule.rs          Effect and Timer: NSH effects and timers for Python   │
   app.rs               run(): the window, the root component, Ctrl-C         │
   window.rs            quit and window handles (close, hide, minimize)       │
+  toast.rs             the app's toasts, over its root                       │
+  kernels.rs           number crunching for charts, off the GIL              │
   headless.rs          nsh-testing's driver for nsh.testing                  ┘
 tests/
   primitives/, components/   one test file per primitive / component (headless)
@@ -308,7 +313,8 @@ and what is different.
   with typed styles (the box, then the label, in a row), and the
   caller's `class_` goes on a `view` around the component
   (`props::with_class`): margins, padding, sizes and the like work, the
-  root's own layout doesn't change.
+  root's own layout doesn't change. NSH 0.8 passes `app_class` on, so newer
+  ones (`combobox`, `date_picker`, `split_view`) put `class_` on the root.
 - **The root takes no `test_id`.** A component element isn't
   `Interactive`, which is where `test_id` lives. `props::test_probe` adds
   an empty child over the whole component (`absolute inset-0`, touches
@@ -317,12 +323,69 @@ and what is different.
   component's root. Add the probe last among the children.
 - **Two-way binding is Python's.** The component reports the value a
   press asks for (`on_change(True)`) and shows the value it is given.
-  `primitives/_toggle.py` turns what the caller passed into both: a
-  signal is two-way (the handler sets it, then calls `on_change`), a
+  `two_way` (`primitives/_value.py`) turns what the caller passed into both:
+  a signal is two-way (the handler sets it, then calls `on_change`), a
   callable is one-way and read-only (the handler only calls
-  `on_change`), and a bool is the first value of a signal the toggle
+  `on_change`), and anything else is the first value of a signal the control
   makes for itself, so `nsh.checkbox("Remember me", checked=True)` still
   toggles.
+- **The app may answer "no".** Some parts (a pane dragged to a size, the
+  options chosen in a combobox) go on from what the user did until the value
+  they are given *changes*, so they never hear of an app that keeps the value
+  it had: a limit, a callable that stays the same. `Asked` (`src/asked.rs`)
+  gives the part what the user asked for, for one turn, and then the app's
+  answer.
+
+## Tables and charts: data by the column
+
+`data_table` and the charts take data of any size, so the rule for both is
+that **nothing runs per row, cell or point in Python**, except for what is in
+view.
+
+- **Columns, not rows.** `_data.read(data)` wraps whatever it is given in a
+  `Frame` of `Column`s without converting it. A column has a few jobs (some
+  rows as Python values, everything as floats, the sort order, the group of
+  each row), and a subclass per library does each the library's way. What a
+  column holds comes from its type where it has one; for plain Python values a
+  table goes by a thousand of them, and a chart, which reads them all anyway,
+  by all. pandas,
+  Polars and NumPy are looked up in `sys.modules`, never imported: data of
+  theirs means they are there.
+- **Floats cross as `bytes`.** The stable ABI has no buffer protocol before
+  Python 3.11, so a column goes to Rust as the bytes of its float64s, NaN
+  where a value is missing: one memory copy, and no object per value.
+- **The table asks for a window.** nsh-base's `DataTable` lays out rows it
+  only knows the number of. Our builder (`data_table.rs`) keeps a window of
+  texts around the rows in view and calls Python once when it runs out.
+  Sorting makes an order of row numbers and leaves the data alone. What a
+  format or a cell class raises costs that cell, not the table.
+- **A chart is a figure and its axes.** The charts are Python: they make a
+  `Figure` (columns, and the marks that draw them) when the data changes, and
+  `Axes` (domains and ticks) when that or the size does. The one primitive,
+  `plot`, draws both with nsh-base's marks, and follows the pointer in Rust;
+  Python hears of a new row under it, once.
+- **Kernels** (`kernels.rs`) do the work in between off the GIL: group and
+  aggregate, stack, part gains from losses (NSH piles bars one way, so a pile
+  of both goes up, back to 0 with a bar nobody sees, and down), find the
+  extent, and thin out. A line keeps the first,
+  last, lowest and highest point of each stretch about a pixel wide, a
+  scatter one dot per spot of a grid, so a million points look the same as
+  all of them and draw like a few thousand.
+- **A mistake in changing data** (a column that is gone after a filter) is
+  logged once and shows as "No data", because the next change may put it
+  right. In data that doesn't change it raises where the chart is made.
+- **In a terminal** NSH draws the same marks in braille. A box there is as tall
+  as what is in it, so the plot has a height of its own (`terminal:h-48`).
+
+`benchmarks/data.py` times all of it.
+
+## Toasts
+
+`nsh.toast` can be called from any thread, with no element to put anywhere:
+the app's root has a layer for them (`toast::layer`), empty until the first
+one. The call posts to the engine, where nsh-base's `ToastManager` owns their
+lifecycle; a timer moves it on only while there is a toast. What is in a toast
+is Python's (`components/toast.py`), made when it comes on screen.
 
 ## Commands to an element: `Video.seek`
 
