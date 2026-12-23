@@ -11,6 +11,7 @@ use pyo3::{prelude::*, types::PyDict};
 mod checkbox;
 mod combobox;
 mod data_table;
+mod date_picker;
 mod image;
 mod input;
 mod plot;
@@ -39,6 +40,7 @@ const KINDS: &[(&str, Build)] = &[
     ("checkbox", checkbox::build),
     ("combobox", combobox::build),
     ("data_table", data_table::build),
+    ("date_picker", date_picker::build),
     ("image", image::build),
     ("input", input::build),
     ("plot", plot::build),

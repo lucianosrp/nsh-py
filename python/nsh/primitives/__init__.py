@@ -11,6 +11,8 @@ from nsh.primitives.combobox import KIND as _COMBOBOX
 from nsh.primitives.combobox import combobox
 from nsh.primitives.data_table import KIND as _DATA_TABLE
 from nsh.primitives.data_table import data_table
+from nsh.primitives.date_picker import KIND as _DATE_PICKER
+from nsh.primitives.date_picker import date_picker
 from nsh.primitives.image import KIND as _IMAGE
 from nsh.primitives.image import image
 from nsh.primitives.input import KIND as _INPUT
@@ -50,6 +52,7 @@ KINDS = frozenset(
         _CHECKBOX,
         _COMBOBOX,
         _DATA_TABLE,
+        _DATE_PICKER,
         _IMAGE,
         _INPUT,
         _PLOT,
@@ -74,6 +77,7 @@ __all__ = [
     "checkbox",
     "combobox",
     "data_table",
+    "date_picker",
     "image",
     "input",
     "plot",
