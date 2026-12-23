@@ -27,6 +27,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(signal::in_engine, m)?)?;
     m.add_function(wrap_pyfunction!(signal::notify_all, m)?)?;
     m.add_function(wrap_pyfunction!(elements::element_kinds, m)?)?;
+    m.add_function(wrap_pyfunction!(elements::text_width, m)?)?;
     m.add_class::<signal::Trigger>()?;
     m.add_function(wrap_pyfunction!(window::quit, m)?)?;
     m.add_function(wrap_pyfunction!(window::current_window, m)?)?;

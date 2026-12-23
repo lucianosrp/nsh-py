@@ -14,7 +14,7 @@ crate-type = ["cdylib"]
 pyo3 = { version = "0.30", features = ["extension-module", "abi3-py310"] }
 # NSH is pre-1.0 and its 0.x releases break: pin exact versions.
 nsh-core = "=0.8.1"
-nsh-base = { version = "=0.8.1", default-features = false }
+nsh-base = { version = "=0.8.1", default-features = false, features = ["plot"] }
 nsh-engine = { version = "=0.8.1", default-features = false }
 # The headless driver (nsh.testing): no QuickJS without default features.
 nsh-testing = { version = "=0.8.1", default-features = false }
