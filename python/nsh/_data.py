@@ -27,9 +27,10 @@ from array import array
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from itertools import chain
+from operator import attrgetter, itemgetter
 from typing import Any, Literal
 
-from nsh._format import MISSING_TYPES, is_missing
+from nsh._format import MISSING_TYPES, is_missing, plain
 
 Kind = Literal["number", "time", "bool", "text"]
 """What a column holds, which decides its alignment, its axis and its order."""
@@ -37,6 +38,8 @@ Kind = Literal["number", "time", "bool", "text"]
 NAN = float("nan")
 EPOCH = dt.datetime(1970, 1, 1)
 _NO_VALUE = {"NoneType", *MISSING_TYPES}
+SAMPLE = 1000
+"""How many values `Column.look` goes by."""
 
 
 class Column:
@@ -65,23 +68,22 @@ class Column:
 
     @property
     def kind(self) -> Kind:
+        """What it holds. Sure, and so it may take reading every value."""
         if self._kind is None:
-            self._kind = self._find_kind()
+            self._kind = self._known_kind() or kind_of(self.values)
         return self._kind
 
-    def _find_kind(self) -> Kind:
-        # The set of types, not the values one by one: it is made in C, so
-        # a million rows cost a few milliseconds.
-        types = {t for t in set(map(type, self.values)) if t.__name__ not in _NO_VALUE}
-        if not types:
-            return "text"
-        if all(issubclass(t, bool) or t.__name__ == "bool_" for t in types):
-            return "bool"
-        if all(issubclass(t, (numbers.Real, Decimal)) and t is not bool for t in types):
-            return "number"
-        if all(issubclass(t, dt.date) or t.__name__ == "datetime64" for t in types):
-            return "time"
-        return "text"
+    def look(self) -> Kind:
+        """What it seems to hold, by values from all over it: enough to lay a
+        table out, however long the column."""
+        known = self._kind or self._known_kind()
+        if known is not None or len(self) <= 2 * SAMPLE:
+            return known or self.kind
+        return kind_of(self.take(range(0, len(self), len(self) // SAMPLE)))
+
+    def _known_kind(self) -> Kind | None:
+        """What it holds, when that can be told without looking."""
+        return None
 
     def take(self, rows: slice | Sequence[int]) -> list[Any]:
         """The values of `rows`: a slice, or row numbers in any order."""
@@ -104,7 +106,7 @@ class Column:
         except TypeError:  # a None or a pd.NA among them
             return array("d", [NAN if is_missing(v) else v for v in self.values]).tobytes()
 
-    def order(self, descending: bool = False) -> Sequence[int]:
+    def order(self, descending: bool = False) -> array[int]:
         """The row numbers sorted by value, equal ones in the order they
         were and missing ones last."""
         values = self.values
@@ -115,10 +117,26 @@ class Column:
         else:
             rows = list(range(len(values)))
         try:
-            rows.sort(key=values.__getitem__, reverse=descending)
-        except TypeError:  # values that don't compare (a mixed column)
-            rows.sort(key=lambda row: str(values[row]), reverse=descending)
+            rows = sorted(rows, key=values.__getitem__, reverse=descending)
+        except Exception:  # values that don't compare (a mixed column, arrays)
+            rows = sorted(rows, key=lambda row: str(values[row]), reverse=descending)
         return array("q", rows + missing)
+
+    def text(self) -> Callable[[Any], str]:
+        """How its values print when nobody says: dates without the time of
+        day when they are all midnight, and `plain` for the rest."""
+        if self.look() != "time":
+            return plain
+        some = [
+            v
+            for v in self.take(slice(SAMPLE))
+            if isinstance(v, dt.datetime) and not is_missing(v)  # pd.NaT is a datetime
+        ]
+        if all(v.time() == dt.time() for v in some):
+            # One that has a time after all still shows it.
+            return lambda v: str(v).removesuffix(" 00:00:00")
+        unit = "minutes" if all(v.second == v.microsecond == 0 for v in some) else "seconds"
+        return lambda v: v.isoformat(" ", unit) if isinstance(v, dt.datetime) else str(v)
 
     def groups(self) -> tuple[bytes, list[Any]]:
         """`(each row's group number as float64s, the groups' values)`, the
@@ -139,18 +157,32 @@ class _Derived(Column):
     """A column read out of records on demand: a table of a million of them
     only touches the rows it draws."""
 
-    def __init__(self, label: Any, records: Sequence[Any], read: Callable[[Any], Any]) -> None:
+    def __init__(
+        self,
+        label: Any,
+        records: Sequence[Any],
+        read: Callable[[Any], Any],
+        fast: Callable[[Any], Any],
+    ) -> None:
+        """`fast` is a `read` made in C, that may raise where `read` finds a
+        value missing."""
         super().__init__(label)
         self._records = records
         self._read = read
+        self._fast = fast
 
     def __len__(self) -> int:
         return len(self._records)
 
     def take(self, rows: slice | Sequence[int]) -> list[Any]:
         if isinstance(rows, slice):
-            return list(map(self._read, self._records[rows]))
-        return [self._read(self._records[row]) for row in rows]
+            records = self._records[rows]
+        else:
+            records = [self._records[row] for row in rows]
+        try:
+            return list(map(self._fast, records))
+        except LookupError:
+            return list(map(self._read, records))
 
 
 class _Numpy(Column):
@@ -163,24 +195,33 @@ class _Numpy(Column):
     def __len__(self) -> int:
         return len(self._array)
 
-    def _find_kind(self) -> Kind:
-        return _DTYPE_KINDS.get(self._array.dtype.kind) or super()._find_kind()
+    def _known_kind(self) -> Kind | None:
+        return _DTYPE_KINDS.get(self._array.dtype.kind)
 
     def take(self, rows: slice | Sequence[int]) -> list[Any]:
         taken = self._array[rows]
         if taken.dtype.kind == "M":
-            taken = taken.astype("datetime64[us]")  # finer ones come out as ints
+            unit, _ = sys.modules["numpy"].datetime_data(taken.dtype)
+            if unit in ("ns", "ps", "fs", "as"):  # Python has none so fine: they'd be ints
+                taken = taken.astype("datetime64[us]")
         return taken.tolist()
 
     def floats(self) -> bytes:
         return _numpy_floats(self._array) if self._array.dtype.kind in "iufbM" else super().floats()
 
-    def order(self, descending: bool = False) -> Sequence[int]:
+    def order(self, descending: bool = False) -> array[int]:
         if self._array.dtype.kind not in "iufbM":
             return super().order(descending)
         np = sys.modules["numpy"]
-        keys = np.frombuffer(self.floats())
-        return np.argsort(-keys if descending else keys, kind="stable")  # NaN is last
+        missing = np.isnan(self._array) if self._array.dtype.kind in "fM" else None
+        there = np.arange(len(self)) if missing is None else np.flatnonzero(~missing)
+        values = self._array[there]
+        if descending:  # sorted back to front, twice, so equal ones keep their order
+            place = len(values) - 1 - np.argsort(values[::-1], kind="stable")[::-1]
+        else:
+            place = np.argsort(values, kind="stable")
+        rows = there[place]
+        return _rows(rows if missing is None else np.concatenate([rows, np.flatnonzero(missing)]))
 
 
 class _Pandas(Column):
@@ -193,8 +234,13 @@ class _Pandas(Column):
     def __len__(self) -> int:
         return len(self._series)
 
-    def _find_kind(self) -> Kind:
-        return _DTYPE_KINDS.get(getattr(self._series.dtype, "kind", "O")) or super()._find_kind()
+    def _known_kind(self) -> Kind | None:
+        dtype = self._series.dtype
+        if isinstance(dtype, sys.modules["pandas"].StringDtype):
+            return "text"
+        if hasattr(dtype, "categories"):
+            return kind_of(dtype.categories)
+        return _DTYPE_KINDS.get(getattr(dtype, "kind", "O"))
 
     def take(self, rows: slice | Sequence[int]) -> list[Any]:
         return self._series.iloc[rows].tolist()
@@ -210,14 +256,14 @@ class _Pandas(Column):
             return self._series.to_numpy(dtype="float64", na_value=NAN).tobytes()
         return super().floats()
 
-    def order(self, descending: bool = False) -> Sequence[int]:
+    def order(self, descending: bool = False) -> array[int]:
         try:
             ordered = self._series.reset_index(drop=True).sort_values(
                 ascending=not descending, kind="stable", na_position="last"
             )
-        except TypeError:
+        except Exception:  # as in Column
             return super().order(descending)
-        return ordered.index.to_numpy()
+        return _rows(ordered.index.to_numpy())
 
     def groups(self) -> tuple[bytes, list[Any]]:
         np = sys.modules["numpy"]
@@ -246,7 +292,7 @@ class _Polars(Column):
     def __len__(self) -> int:
         return len(self._series)
 
-    def _find_kind(self) -> Kind:
+    def _known_kind(self) -> Kind:
         pl = sys.modules["polars"]
         dtype = self._series.dtype
         if dtype.is_numeric():
@@ -277,16 +323,19 @@ class _Polars(Column):
             return series.to_numpy().tobytes()
         return array("d", series.to_list()).tobytes()
 
-    def order(self, descending: bool = False) -> Sequence[int]:
+    def order(self, descending: bool = False) -> array[int]:
         pl = sys.modules["polars"]
-        series = self._series if self.kind == "text" else self._floats()
+        series = self._series
+        if series.dtype.is_float():
+            series = series.fill_nan(None)
         try:
             rows = pl.DataFrame({"value": series}).with_row_index("row")
-            return rows.sort(
+            ordered = rows.sort(
                 "value", descending=descending, nulls_last=True, maintain_order=True
             ).get_column("row")
         except pl.exceptions.PolarsError:  # a type that has no order
             return super().order(descending)
+        return _rows(ordered.to_numpy()) if "numpy" in sys.modules else array("q", ordered)
 
 
 _DTYPE_KINDS: dict[str, Kind] = {
@@ -297,6 +346,29 @@ _DTYPE_KINDS: dict[str, Kind] = {
     "M": "time",
 }
 """NumPy's (and pandas') `dtype.kind`; the others need a look at the values."""
+
+
+def kind_of(values: Iterable[Any]) -> Kind:
+    """What `values` are."""
+    # The set of their types, not one by one: it is made in C, so a million
+    # cost a few milliseconds.
+    types = {t for t in set(map(type, values)) if t.__name__ not in _NO_VALUE}
+    if not types:
+        return "text"
+    if all(issubclass(t, bool) or t.__name__ == "bool_" for t in types):
+        return "bool"
+    if all(issubclass(t, (numbers.Real, Decimal)) and t is not bool for t in types):
+        return "number"
+    if all(issubclass(t, dt.date) or t.__name__ == "datetime64" for t in types):
+        return "time"
+    return "text"
+
+
+def _rows(numbers_: Any) -> array[int]:
+    """A NumPy array of row numbers as an `array`."""
+    rows = array("q")
+    rows.frombytes(numbers_.astype("int64").tobytes())
+    return rows
 
 
 def _numpy_floats(values: Any) -> bytes:
@@ -326,6 +398,28 @@ class Frame:
     def labels(self) -> list[Any]:
         return [column.label for column in self.columns]
 
+    @property
+    def keys(self) -> list[str]:
+        """A name for each column that no other has: `a`, `b`, `a#2`."""
+        keys: list[str] = []
+        for column in self.columns:
+            key, n = column.name, 1
+            while key in keys:
+                n += 1
+                key = f"{column.name}#{n}"
+            keys.append(key)
+        return keys
+
+    @property
+    def numbered(self) -> bool:
+        """Whether the index is only numbers with no name: what a filtered
+        pandas frame is left with, and says nothing about its rows."""
+        index = self.columns[: self.n_index]
+        return len(index) == 1 and index[0].name == "" and index[0].look() == "number"
+
+    def without_index(self) -> Frame:
+        return Frame(self.columns[self.n_index :], self.n_rows, 0, self.who)
+
     def column(self, label: Any) -> Column:
         """The column called `label`; `ValueError` names the ones there are."""
         for matches in (lambda c: c.label == label, lambda c: c.name == str(label)):
@@ -338,6 +432,15 @@ class Frame:
         """Raises `ValueError` if one of `labels` is no column's."""
         for label in labels:
             self.column(label)
+
+    def cleared(self) -> Frame:
+        """The same columns, with no rows."""
+        columns = []
+        for column in self.columns:
+            bare = Column(column.label, ())
+            bare._kind = column.look()  # numbers stay on the right
+            columns.append(bare)
+        return Frame(columns, 0, self.n_index, self.who)
 
     def _unknown(self, label: Any) -> ValueError:
         return ValueError(
@@ -372,6 +475,17 @@ def read(
     index that isn't the default one, `True` any (row numbers from 0 for
     other data). `who` is the function error messages speak for.
     """
+    return read_all(data, columns=columns, index=index, who=who)[1]
+
+
+def read_all(
+    data: Any,
+    *,
+    columns: Sequence[Any] | None = None,
+    index: bool | None = None,
+    who: str = "nsh",
+) -> tuple[Frame, Frame]:
+    """`data` with every column it has, and what `read` makes of it."""
     if isinstance(data, (str, bytes)):
         raise TypeError(f"{who} can't show a {type(data).__name__}; give it rows or a DataFrame")
     library = type(data).__module__.partition(".")[0]
@@ -403,7 +517,7 @@ def read(
             found = [Column("", range(n_rows)), *found]
             n_index = 1
     frame = Frame(found, n_rows, n_index, who)
-    return frame if columns is None or not named else frame.select(columns)
+    return frame, frame if columns is None or not named else frame.select(columns)
 
 
 def _column(label: Any, values: Any) -> Column:
@@ -442,6 +556,8 @@ def _read_python(
         raise TypeError(f"{who} can't show a {type(data).__name__}")
 
     if type(data).__module__.partition(".")[0] == "numpy" and data.ndim in (1, 2):
+        if data.dtype.names and data.ndim == 1:  # a structured array names its columns
+            return [_Numpy(name, data[name]) for name in data.dtype.names], len(data), True
         arrays = [data] if data.ndim == 1 else list(data.T)
         labels = _names(columns, len(arrays), data.ndim == 1, who)
         return (
@@ -482,15 +598,15 @@ def _names(columns: Sequence[Any] | None, width: int, single: bool, who: str) ->
 
 
 def _keyed(key: Any, records: Sequence[Any]) -> Column:
-    return _Derived(key, records, lambda record: record.get(key))
+    return _Derived(key, records, lambda record: record.get(key), itemgetter(key))
 
 
 def _field(name: str, records: Sequence[Any]) -> Column:
-    return _Derived(name, records, lambda record: getattr(record, name))
+    return _Derived(name, records, attrgetter(name), attrgetter(name))
 
 
 def _nth(label: Any, rows: Sequence[Any], at: int) -> Column:
-    return _Derived(label, rows, lambda row: row[at] if at < len(row) else None)
+    return _Derived(label, rows, lambda row: row[at] if at < len(row) else None, itemgetter(at))
 
 
 def _is_default_index(index: Any) -> bool:

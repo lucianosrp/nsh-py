@@ -53,11 +53,16 @@ def props(**values: Any) -> dict[str, Any]:
     return {k: v for k, v in values.items() if v is not None}
 
 
-def merge_class(base: str, extra: Prop[str] | None) -> Prop[str]:
-    """`base` classes then the caller's `extra` ones (which win), keeping a
-    callable `extra` bound."""
+def merge_class(base: Prop[str], extra: Prop[str] | None) -> Prop[str]:
+    """`base` classes then the caller's `extra` ones (which win), bound when
+    either is a callable."""
     if extra is None:
         return base
-    if callable(extra):
-        return lambda: f"{base} {extra()}"
+    if callable(base) or callable(extra):
+
+        def merged() -> str:
+            first = base() if callable(base) else base
+            return f"{first} {extra() if callable(extra) else extra}"
+
+        return merged
     return f"{base} {extra}"

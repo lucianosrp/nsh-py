@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 import numbers
 from collections.abc import Callable, Mapping, Sequence
+from decimal import Decimal
 from typing import Any
 
 NA_TEXT = "—"
@@ -26,7 +27,7 @@ def is_missing(value: Any) -> bool:
     """Whether `value` stands for no value."""
     if value is None:
         return True
-    if isinstance(value, float):
+    if isinstance(value, (float, Decimal)):
         return math.isnan(value)
     if isinstance(value, numbers.Real) and not isinstance(
         value, numbers.Integral
@@ -36,7 +37,8 @@ def is_missing(value: Any) -> bool:
 
 
 def is_number(value: Any) -> bool:
-    return isinstance(value, numbers.Real) and not isinstance(value, bool)
+    # A Decimal is no `numbers.Real`: it doesn't mix with floats.
+    return isinstance(value, (numbers.Real, Decimal)) and not isinstance(value, bool)
 
 
 def plain(value: Any) -> str:
@@ -57,7 +59,9 @@ def grouped(value: Any) -> str:
     and decimals only where there are any: `12,480`, `3.5`, `0.00012`."""
     if not is_number(value):
         return str(value)
-    number = float(value)
+    if isinstance(value, numbers.Integral):  # as it is: a float rounds past 2**53
+        return f"{int(value):,}"
+    number = value if isinstance(value, Decimal) else float(value)
     if not math.isfinite(number):
         return str(number)
     if number == int(number):
@@ -67,24 +71,35 @@ def grouped(value: Any) -> str:
     return f"{number:,.2f}".rstrip("0").rstrip(".")
 
 
+def place(value: float) -> str:
+    """A number that says where, not how much: an x, that may well be a year.
+    Four digits are not grouped."""
+    text = grouped(value)
+    return text if abs(value) >= 1e4 else text.replace(",", "")
+
+
 UNITS = ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K"))
 
 
-def along_axis(ticks: Sequence[float]) -> list[str]:
+def along_axis(ticks: Sequence[float], *, places: bool = False) -> list[str]:
     """The texts of an axis's evenly spaced `ticks`, short and in one style:
-    `0 1,000 2,000`, or `0 5K 10K` once they reach 10,000."""
+    `0 1,000 2,000`, or `0 5K 10K` once they reach 10,000. Whole `places`
+    (years, as `place` has it) are not grouped: `2010 2020`."""
     if not ticks:
         return []
     largest = max(map(abs, ticks))
+    if largest < 1e-6:
+        return [f"{tick:.3g}" for tick in ticks]
     step = abs(ticks[1] - ticks[0]) if len(ticks) > 1 else largest
     scale, unit = 1.0, ""
     if largest >= 1e4:
         scale, unit = next(u for u in UNITS if largest >= u[0])
     # As many decimals as it takes to tell the ticks apart.
-    places = next((p for p in range(9) if _is_whole(step / scale * 10**p)), 9)
+    decimals = next((n for n in range(9) if _is_whole(step / scale * 10**n)), 9)
+    comma = "" if places else ","
     texts = []
     for tick in ticks:
-        text = f"{tick / scale:,.{places}f}"
+        text = f"{tick / scale:{comma}.{decimals}f}"
         texts.append("0" if not text.strip("-0.,") else text + unit)
     return texts
 
@@ -102,12 +117,23 @@ def formatter(fmt: Format | None, default: Callable[[Any], str] = plain) -> Call
     return lambda value: str(fmt(value))
 
 
-def column_formatter(fmt: Any, label: Any) -> Callable[[Any], str]:
+def number_formatter(
+    fmt: Format | None, default: Callable[[Any], str] = grouped
+) -> Callable[[float], str]:
+    """`formatter` for a chart's numbers, which became floats on their way:
+    whole ones are ints again, so `"{:,d}"` works as it does in a table."""
+    text_of = formatter(fmt, default)
+    return lambda value: text_of(int(value) if float(value).is_integer() else value)
+
+
+def column_formatter(
+    fmt: Any, label: Any, default: Callable[[Any], str] = plain
+) -> Callable[[Any], str]:
     """The formatter of column `label`: `fmt` is one for all, or a dict of
     them by column."""
     if isinstance(fmt, Mapping):
         fmt = fmt.get(label, fmt.get(str(label)))
-    return formatter(fmt)
+    return formatter(fmt, default)
 
 
 def show(value: Any, fmt: Callable[[Any], str]) -> str:
