@@ -31,6 +31,8 @@ from nsh.primitives.select import KIND as _SELECT
 from nsh.primitives.select import select
 from nsh.primitives.slider import KIND as _SLIDER
 from nsh.primitives.slider import slider
+from nsh.primitives.split_view import KIND as _SPLIT_VIEW
+from nsh.primitives.split_view import split_view
 from nsh.primitives.switch import KIND as _SWITCH
 from nsh.primitives.switch import switch
 from nsh.primitives.tab import KIND as _TAB
@@ -62,6 +64,7 @@ KINDS = frozenset(
         _SCROLL,
         _SELECT,
         _SLIDER,
+        _SPLIT_VIEW,
         _SWITCH,
         _TAB,
         _TABS,
@@ -87,6 +90,7 @@ __all__ = [
     "scroll",
     "select",
     "slider",
+    "split_view",
     "switch",
     "tab",
     "tabs",
