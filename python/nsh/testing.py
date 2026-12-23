@@ -9,7 +9,9 @@
             assert "Count: 1" in app.texts()
 
 The app runs on NSH's engine thread with no display (nsh-testing's
-headless driver), exactly as it would in a window. Selectors: a bare
+headless driver), exactly as it would in a window. `press` and the other
+actions see what the test has just set, and wait for the app to settle
+afterwards. Selectors: a bare
 string matches a test id, then a label, then a text; or be explicit with
 `"id:inc"`, `"text:+1"`, `"text:/regex/i"`, `"role:button[Save]"`.
 Text that starts with a lowercase word and a colon (`"b: 2"`,
@@ -63,6 +65,11 @@ class App:
         """Wait until `selector` shows; `TimeoutError` after `timeout` s."""
         self._app.wait_for(selector, timeout)
 
+    def wait_gone(self, selector: str, timeout: float = 5.0) -> None:
+        """Wait until `selector` no longer shows; `TimeoutError` after
+        `timeout` s."""
+        self._app.wait_gone(selector, timeout)
+
     def texts(self) -> list[str]:
         """The texts shown, in order."""
         return self._app.texts()
@@ -75,6 +82,22 @@ class App:
         """Scroll the scroll view `selector` names by `distance` points
         along its axis (negative: back), then wait for the app to settle."""
         self._app.scroll(selector, distance)
+
+    def hover(self, selector: str) -> None:
+        """Move the mouse to the middle of what `selector` finds, then wait
+        for the app to settle: tooltips and `hover:` styles follow. Needs an
+        app opened with `desktop=True` (a phone has no mouse)."""
+        self._app.hover(selector)
+
+    def drag(self, selector: str, dx: float = 0, dy: float = 0) -> None:
+        """Press what `selector` finds, move by `dx` and `dy` points and let
+        go, then wait for the app to settle."""
+        self._app.drag(selector, dx, dy)
+
+    def press_key(self, keys: str) -> None:
+        """Press a key where the focus is (`"down"`, `"enter"`, `"shift+tab"`,
+        `"mod+c"`), then wait for the app to settle."""
+        self._app.press_key(keys)
 
     def dispatch(self, test_id: str, event: str, **data: float | bool | str) -> None:
         """Deliver `event` to the view `test_id` (bare or `"id:..."`), as the

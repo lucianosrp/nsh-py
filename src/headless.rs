@@ -2,11 +2,14 @@
 //! engine with no window and no display; the test presses elements and
 //! reads the texts shown.
 
-use std::{sync::Mutex, time::Duration};
+use std::{
+    sync::{Mutex, mpsc},
+    time::Duration,
+};
 
 use nsh_core::{
     Command, EventKind, EventPayload, NodeId, PayloadValue,
-    geometry::{Points, Size},
+    geometry::{Point, Points, Size},
     platform::{Idiom, Os},
 };
 use nsh_engine::EngineConfig;
@@ -16,6 +19,33 @@ use pyo3::{
     prelude::*,
     types::{PyBool, PyDict, PyString},
 };
+
+/// Shows what the test has set so far: a signal written on its thread is
+/// posted to the engine. It doesn't wait for the app to settle: one with a
+/// timer that goes on and on never does.
+fn sync(driver: &mut Driver) {
+    // A new layout can make the app draw again, so look again, but not for
+    // as long as an app that draws all the time does.
+    for _ in 0..4 {
+        // One turn of the engine: it runs what was posted before, and calls
+        // back once what that drew was sent. (`flush` goes on for as long as
+        // timers keep coming due.)
+        let (done, ran) = mpsc::channel();
+        driver
+            .engine()
+            .control()
+            .advance_clock(Duration::ZERO, move || {
+                let _ = done.send(());
+            });
+        // An error: the engine is gone, or busy for long. The action tells.
+        if ran.recv_timeout(Duration::from_secs(2)).is_err()
+            || driver.next_batch(Duration::ZERO).is_none()
+        {
+            break;
+        }
+        driver.catch_up();
+    }
+}
 
 /// A running headless app. Its methods release the GIL: the engine thread
 /// calls Python (views, bindings, handlers) while they wait.
@@ -39,6 +69,21 @@ impl Headless {
                 Some(driver) => f(driver),
                 None => Err(PyRuntimeError::new_err("the app is closed")),
             }
+        })
+    }
+
+    /// Does what a user does, on the screen as the test left it ([`sync`]),
+    /// then waits until the app settles, so the test sees what came of it.
+    fn act<R>(
+        &self,
+        py: Python<'_>,
+        f: impl FnOnce(&mut Driver) -> Result<R, String> + Send,
+    ) -> PyResult<()> {
+        self.with(py, |d| {
+            sync(d);
+            f(d).map_err(PyRuntimeError::new_err)?;
+            d.settle();
+            Ok(())
         })
     }
 }
@@ -86,11 +131,7 @@ impl Headless {
     /// Presses what `selector` finds (`"+1"`, `"id:inc"`, `"text:+1"`) and
     /// waits until the app settles.
     fn press(&self, py: Python<'_>, selector: String) -> PyResult<()> {
-        self.with(py, |d| {
-            d.press(&selector).map_err(PyRuntimeError::new_err)?;
-            d.settle();
-            Ok(())
-        })
+        self.act(py, |d| d.press(&selector))
     }
 
     /// Waits until `selector` shows (default 5 s).
@@ -98,6 +139,15 @@ impl Headless {
     fn wait_for(&self, py: Python<'_>, selector: String, timeout: f64) -> PyResult<()> {
         self.with(py, |d| {
             d.wait_for_within(&selector, Duration::from_secs_f64(timeout))
+                .map_err(PyTimeoutError::new_err)
+        })
+    }
+
+    /// Waits until `selector` shows no more (default 5 s).
+    #[pyo3(signature = (selector, timeout=5.0))]
+    fn wait_gone(&self, py: Python<'_>, selector: String, timeout: f64) -> PyResult<()> {
+        self.with(py, |d| {
+            d.wait_for_gone(&selector, Duration::from_secs_f64(timeout))
                 .map_err(PyTimeoutError::new_err)
         })
     }
@@ -122,23 +172,32 @@ impl Headless {
     /// as a keyboard does (`"\n"` is the return key: it submits), and waits
     /// until the app settles.
     fn type_text(&self, py: Python<'_>, selector: String, text: String) -> PyResult<()> {
-        self.with(py, |d| {
-            d.type_text(&selector, &text)
-                .map_err(PyRuntimeError::new_err)?;
-            d.settle();
-            Ok(())
-        })
+        self.act(py, |d| d.type_text(&selector, &text))
     }
 
     /// Scrolls the scroll view `selector` names by `distance` points along
     /// its axis (negative: back), then waits until the app settles.
     fn scroll(&self, py: Python<'_>, selector: String, distance: f32) -> PyResult<()> {
-        self.with(py, |d| {
-            d.scroll(&selector, Points(distance))
-                .map_err(PyRuntimeError::new_err)?;
-            d.settle();
-            Ok(())
-        })
+        self.act(py, |d| d.scroll(&selector, Points(distance)))
+    }
+
+    /// Moves the mouse over what `selector` finds, then waits until the app
+    /// settles. A phone has no mouse: it needs a desktop app.
+    fn hover(&self, py: Python<'_>, selector: String) -> PyResult<()> {
+        self.act(py, |d| d.hover(&selector))
+    }
+
+    /// Presses the middle of what `selector` finds, moves by `dx`, `dy`
+    /// points and lets go: the mouse on a desktop, a finger elsewhere.
+    fn drag(&self, py: Python<'_>, selector: String, dx: f32, dy: f32) -> PyResult<()> {
+        let by = Point::new(Points(dx), Points(dy));
+        self.act(py, |d| d.drag(&selector, by, Default::default()))
+    }
+
+    /// Presses the key `keys` (`"Down"`, `"Shift+Tab"`), which goes where
+    /// the focus is, then waits until the app settles.
+    fn press_key(&self, py: Python<'_>, keys: String) -> PyResult<()> {
+        self.act(py, |d| d.press_key(&keys))
     }
 
     /// The text an input holds (`selector` finds the input), or `None` if
@@ -181,7 +240,7 @@ impl Headless {
             fields.push((key, value));
         }
         self.with(py, |d| {
-            d.catch_up();
+            sync(d);
             let node = node_with_test_id(d, &test_id)?;
             d.engine()
                 .control()
