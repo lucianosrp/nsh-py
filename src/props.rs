@@ -108,6 +108,14 @@ pub(crate) fn optional_string(
     })
 }
 
+/// A string prop that is never a callable (the classes of what a row
+/// draws).
+pub(crate) fn text(props: &Bound<'_, PyDict>, name: &str) -> PyResult<Option<SharedString>> {
+    get(props, name)?
+        .map(|value| Ok(value.extract::<String>()?.into()))
+        .transpose()
+}
+
 /// An nsh-base component with `class_`: in a view that takes the classes,
 /// when set.
 ///
