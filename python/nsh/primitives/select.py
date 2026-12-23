@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from nsh._element import Element, Prop, merge_class, props
-from nsh._signals import Signal, signal
+from nsh.primitives._value import two_way
 from nsh.primitives.text import text
 
 KIND = "select"
@@ -54,22 +54,7 @@ def select(
         nsh.select(size, options=["Small", "Medium", "Large"],
                    accessibility_label="Size")
     """
-    read: Callable[[], str | None]
-    if callable(value) and not isinstance(value, Signal):
-        read = value
-    else:
-        own = value if isinstance(value, Signal) else signal(value)
-        read = own
-        if on_change is None:
-            on_change = own.set
-        else:
-            callback = on_change
-
-            def changed(chosen: str) -> None:
-                own.set(chosen)
-                callback(chosen)
-
-            on_change = changed
+    read, on_change = two_way(value, on_change)
 
     def label() -> str:
         chosen = read()
