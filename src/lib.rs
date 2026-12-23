@@ -7,6 +7,7 @@ mod each;
 mod elements;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
+mod kernels;
 mod props;
 mod queue;
 mod schedule;
@@ -33,6 +34,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<elements::VideoRef>()?;
     #[cfg(not(target_arch = "wasm32"))]
     m.add_class::<headless::Headless>()?;
+    kernels::register(m)?;
     queue::register(m)?;
     Ok(())
 }

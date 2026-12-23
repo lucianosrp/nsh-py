@@ -32,6 +32,29 @@ def call_soon(func: Callable[..., Any], args: tuple[Any, ...] = ()) -> None:
 def app_active() -> bool:
     """Whether an app is starting or running: posted jobs will run (src/queue.rs)."""
 
+def pivot(
+    x: bytes, ys: list[bytes], agg: str, by: bytes | None = None, groups: int = 0
+) -> tuple[bytes, list[bytes]]:
+    """Rows grouped by `x`, and by the group numbers `by` (src/kernels.rs)."""
+
+def stack(ys: list[bytes]) -> list[bytes]:
+    """The columns piled up (src/kernels.rs)."""
+
+def up_and_down(ys: list[bytes]) -> tuple[list[bytes], list[bytes], bytes] | None:
+    """The columns from 0 up, those below 0, and the way back between; None: none is below."""
+
+def extent(ys: list[bytes]) -> tuple[float, float, bool] | None:
+    """The smallest and largest finite values, and whether all are whole (src/kernels.rs)."""
+
+def decimate(ys: list[bytes], buckets: int) -> bytes | None:
+    """The rows (uint32) a line keeps its look with; None: all (src/kernels.rs)."""
+
+def thin(x: bytes, y: bytes, group: bytes, limit: int) -> bytes | None:
+    """The rows (uint32) a cloud of points keeps its look with (src/kernels.rs)."""
+
+def gather(ys: list[bytes], rows: bytes) -> list[bytes]:
+    """The values of `rows` (uint32) of each column (src/kernels.rs)."""
+
 def alert_dialog(
     title: str,
     description: str | None,
