@@ -12,6 +12,7 @@ from nsh._window import Window, current_window, quit
 from nsh.components import alert, avatar, badge, button, card, field, separator, skeleton, table
 from nsh.primitives import (
     checkbox,
+    data_table,
     image,
     input,
     progress,
@@ -51,6 +52,7 @@ __all__ = [
     "checkbox",
     "computed",
     "current_window",
+    "data_table",
     "each",
     "effect",
     "field",

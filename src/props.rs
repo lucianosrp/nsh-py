@@ -45,6 +45,11 @@ pub(crate) fn get<'py>(
     Ok(props.get_item(name)?.filter(|v| !v.is_none()))
 }
 
+/// Prop `name` of those Python always sets: a `KeyError` if it didn't.
+pub(crate) fn required<'py>(props: &Bound<'py, PyDict>, name: &str) -> PyResult<Bound<'py, PyAny>> {
+    props.as_any().get_item(name)
+}
+
 /// A string prop: fixed, or bound to a callable (its result's `str()`).
 pub(crate) fn string(obj: &Bound<'_, PyAny>) -> PyResult<Reactive<SharedString>> {
     if obj.is_callable() {

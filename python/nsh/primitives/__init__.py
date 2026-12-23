@@ -7,6 +7,8 @@ Each module here pairs with `src/elements/<kind>.rs` and declares its
 
 from nsh.primitives.checkbox import KIND as _CHECKBOX
 from nsh.primitives.checkbox import checkbox
+from nsh.primitives.data_table import KIND as _DATA_TABLE
+from nsh.primitives.data_table import data_table
 from nsh.primitives.image import KIND as _IMAGE
 from nsh.primitives.image import image
 from nsh.primitives.input import KIND as _INPUT
@@ -40,6 +42,7 @@ from nsh.primitives.view import view
 KINDS = frozenset(
     {
         _CHECKBOX,
+        _DATA_TABLE,
         _IMAGE,
         _INPUT,
         _PROGRESS,
@@ -60,6 +63,7 @@ KINDS = frozenset(
 __all__ = [
     "KINDS",
     "checkbox",
+    "data_table",
     "image",
     "input",
     "progress",

@@ -8,7 +8,7 @@
 
 use std::cell::Cell;
 
-use pyo3::{prelude::*, sync::PyOnceLock, types::PyModule};
+use pyo3::{call::PyCallArgs, prelude::*, sync::PyOnceLock, types::PyModule};
 
 thread_local! {
     /// How deep this thread is in calls from the engine into Python.
@@ -47,6 +47,11 @@ pub(crate) fn call<R>(f: impl FnOnce(Python<'_>) -> PyResult<R>) -> Option<R> {
             }
         })
     })
+}
+
+/// Calls a Python handler with `args`; what it returns means nothing.
+pub(crate) fn emit(handler: &Py<PyAny>, args: impl for<'py> PyCallArgs<'py>) {
+    call(|py| handler.call1(py, args).map(drop));
 }
 
 /// Logs a Python exception raised by app code: through

@@ -183,13 +183,60 @@ def test_records_are_read_as_they_are_needed():
     class Watched(dict):
         reads = 0
 
-        def get(self, key, default=None):
+        def __getitem__(self, key):
             Watched.reads += 1
-            return super().get(key, default)
+            return super().__getitem__(key)
 
     frame = _data.read([Watched(n=i) for i in range(1000)])
     assert frame.column("n").take(slice(10, 12)) == [10, 11]
     assert Watched.reads == 2
+
+
+def test_the_kind_of_a_long_column_does_not_take_reading_it():
+    rows = [{"n": i, "s": "x", "late": None if i < 5000 else 1.5} for i in range(100_000)]
+    n, s, late = _data.read(rows).columns
+    assert [n.look(), s.look(), late.look()] == ["number", "text", "number"]
+    assert n._values is None
+    rows[1]["n"] = "?"  # a look can miss it; what charts go by can't
+    assert _data.read(rows).columns[0].kind == "text"
+
+
+def test_records_that_lack_a_key():
+    frame = _data.read([{"a": 1}, {"b": 2}])
+    assert [c.take(slice(None)) for c in frame.columns] == [[1, None], [None, 2]]
+
+
+@pytest.mark.parametrize("descending", [False, True])
+@pytest.mark.parametrize("make", [dict, pd.DataFrame, pl.DataFrame], ids=["np", "pd", "pl"])
+def test_order_tells_apart_what_floats_cannot(make, descending):
+    big = 2**60
+    at = [f"2026-01-01T00:00:00.00000000{n}" for n in (2, 0, 1)]
+    at[1] = "NaT"
+    frame = _data.read(
+        make(
+            {
+                "n": np.array([big + 2, big, big + 1]),
+                "at": np.array(at, dtype="datetime64[ns]"),
+            }
+        )
+    )
+    n, at = ([int(row) for row in c.order(descending)] for c in frame.columns)
+    assert n == ([0, 2, 1] if descending else [1, 2, 0])
+    assert at == ([0, 2, 1] if descending else [2, 0, 1])
+
+
+def test_numpy_dates_and_structured_arrays():
+    days = _data.read({"d": np.array(["2026-01-01", "NaT"], dtype="datetime64[D]")}).columns[0]
+    assert days.take(slice(None)) == [dt.date(2026, 1, 1), None]
+    rows = np.array([(1, "a"), (2, "b")], dtype=[("n", "i4"), ("s", "U3")])
+    frame = _data.read(rows)
+    assert frame.labels == ["n", "s"]
+    assert frame.column("s").take([1]) == ["b"]
+
+
+def test_every_column_has_a_key_of_its_own():
+    frame = _data.read(pd.DataFrame([[1, 2, 3, 4]], columns=["a", "a", "b", "a"]))
+    assert frame.keys == ["a", "a#2", "b", "a#3"]
 
 
 def test_duplicate_pandas_labels():
