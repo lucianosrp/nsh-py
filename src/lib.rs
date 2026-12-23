@@ -13,6 +13,7 @@ mod props;
 mod queue;
 mod schedule;
 mod signal;
+mod toast;
 mod tree;
 #[cfg(not(target_os = "emscripten"))]
 mod tui;
@@ -33,6 +34,8 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(window::quit, m)?)?;
     m.add_function(wrap_pyfunction!(window::current_window, m)?)?;
     m.add_class::<window::Window>()?;
+    m.add_function(wrap_pyfunction!(toast::toast_show, m)?)?;
+    m.add_function(wrap_pyfunction!(toast::toast_dismiss, m)?)?;
     m.add_class::<elements::VideoRef>()?;
     #[cfg(not(target_arch = "wasm32"))]
     m.add_class::<headless::Headless>()?;

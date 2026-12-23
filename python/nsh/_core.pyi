@@ -66,6 +66,19 @@ def alert_dialog(
 ) -> None:
     """Show the native alert dialog and report its chosen action (src/alert_dialog.rs)."""
 
+def toast_show(
+    id: int,  # noqa: A002
+    children: Callable[[], Any],
+    *,
+    label: str | Callable[[], str],
+    seconds: float | None,
+    classes: dict[str, str],
+) -> None:
+    """Show a toast; posted from other threads, nothing with no app (src/toast.rs)."""
+
+def toast_dismiss(id: int) -> None:  # noqa: A002
+    """Take a toast away, if it is still there (src/toast.rs)."""
+
 def quit() -> None:  # noqa: A001
     """Quit the app; posted from other threads, nothing with no app (src/window.rs)."""
 

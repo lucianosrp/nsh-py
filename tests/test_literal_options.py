@@ -11,6 +11,8 @@ from nsh.components.badge import BadgeVariant
 from nsh.components.button import _SIZES as BUTTON_SIZES
 from nsh.components.button import _VARIANTS as BUTTON_VARIANTS
 from nsh.components.button import ButtonSize, ButtonVariant
+from nsh.components.toast import VARIANTS as TOAST_VARIANTS
+from nsh.components.toast import ToastVariant
 
 
 @pytest.mark.parametrize(
@@ -21,6 +23,7 @@ from nsh.components.button import ButtonSize, ButtonVariant
         (BadgeVariant, BADGE_VARIANTS),
         (AvatarSize, SIZES),
         (AlertVariant, VARIANT_CLASSES),
+        (ToastVariant, TOAST_VARIANTS),
     ],
 )
 def test_literal_matches_accepted_values(literal, accepted):
