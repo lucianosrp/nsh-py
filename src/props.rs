@@ -138,11 +138,16 @@ pub(crate) fn test_probe(props: &Bound<'_, PyDict>) -> PyResult<Option<AnyElemen
     let Some(id) = get(props, "test_id")? else {
         return Ok(None);
     };
-    let probe = view()
+    Ok(Some(probe(&id.extract::<String>()?)))
+}
+
+/// The probe of [`test_probe`].
+pub(crate) fn probe(test_id: &str) -> AnyElement {
+    view()
         .app_class(Some(SharedString::from("absolute inset-0")))
         .pointer_events(PointerEvents::None)
-        .test_id(&id.extract::<String>()?);
-    Ok(Some(probe.into_element()))
+        .test_id(test_id)
+        .into_element()
 }
 
 /// A listener calling the Python `handler` with a bool (the value a

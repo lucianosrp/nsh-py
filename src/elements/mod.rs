@@ -12,6 +12,7 @@ mod checkbox;
 mod data_table;
 mod image;
 mod input;
+mod plot;
 mod progress;
 mod radio_group;
 mod scroll;
@@ -24,6 +25,7 @@ mod text;
 mod video;
 mod view;
 
+pub(crate) use plot::text_width;
 pub(crate) use video::VideoRef;
 
 /// Builds one element of a kind from its props and children.
@@ -36,6 +38,7 @@ const KINDS: &[(&str, Build)] = &[
     ("data_table", data_table::build),
     ("image", image::build),
     ("input", input::build),
+    ("plot", plot::build),
     ("progress", progress::build),
     ("radio_group", radio_group::build),
     ("scroll", scroll::build),

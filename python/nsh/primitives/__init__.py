@@ -13,6 +13,8 @@ from nsh.primitives.image import KIND as _IMAGE
 from nsh.primitives.image import image
 from nsh.primitives.input import KIND as _INPUT
 from nsh.primitives.input import input
+from nsh.primitives.plot import KIND as _PLOT
+from nsh.primitives.plot import plot
 from nsh.primitives.progress import KIND as _PROGRESS
 from nsh.primitives.progress import progress
 from nsh.primitives.radio_group import KIND as _RADIO_GROUP
@@ -45,6 +47,7 @@ KINDS = frozenset(
         _DATA_TABLE,
         _IMAGE,
         _INPUT,
+        _PLOT,
         _PROGRESS,
         _RADIO_GROUP,
         _SCROLL,
@@ -66,6 +69,7 @@ __all__ = [
     "data_table",
     "image",
     "input",
+    "plot",
     "progress",
     "radio_group",
     "scroll",

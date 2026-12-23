@@ -26,6 +26,9 @@ def notify_all(triggers: list[Trigger]) -> None:
 def element_kinds() -> list[str]:
     """The element kinds this build knows (src/elements/mod.rs)."""
 
+def text_width(texts: list[str], size: float) -> float:
+    """The width of the widest text at a font size, in points (src/elements/plot.rs)."""
+
 def call_soon(func: Callable[..., Any], args: tuple[Any, ...] = ()) -> None:
     """Run `func(*args)` on the engine thread, soon; right away with no app (src/queue.rs)."""
 
