@@ -13,6 +13,7 @@ mod data_table;
 mod image;
 mod input;
 mod plot;
+mod popover;
 mod progress;
 mod radio_group;
 mod scroll;
@@ -39,6 +40,7 @@ const KINDS: &[(&str, Build)] = &[
     ("image", image::build),
     ("input", input::build),
     ("plot", plot::build),
+    ("popover", popover::build),
     ("progress", progress::build),
     ("radio_group", radio_group::build),
     ("scroll", scroll::build),
