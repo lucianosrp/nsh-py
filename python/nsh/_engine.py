@@ -76,9 +76,14 @@ class Effect:
         # On the app's thread. An NSH effect owned by whatever is running:
         # the component that made it, or the app's root for a posted one.
         if not self._disposed:
-            self._core = _core.Effect(self._fn)
+            self._core = _core.Effect(self._run)
             if self._disposed:  # in that first run, when dispose() found no core
                 self._core.dispose()
+
+    def _run(self) -> None:
+        # What the first run writes may run it again before `_core` is set.
+        if not self._disposed:
+            self._fn()
 
     @property
     def disposed(self) -> bool:

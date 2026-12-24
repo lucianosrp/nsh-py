@@ -271,6 +271,31 @@ def test_effect_disposed_in_its_first_run_does_not_run_again():
     assert seen == [0]
 
 
+def test_effect_that_writes_what_it_read_and_disposes_itself_runs_once():
+    count = nsh.signal(0)
+    seen = []
+    handles = []
+    made = threading.Event()
+
+    def once():
+        seen.append(count())
+        made.wait(5)
+        if len(seen) < 5:  # so that a mistake here fails instead of hanging
+            count.update(lambda n: n + 1)
+        handles[0].dispose()
+
+    def make():
+        handles.append(nsh.effect(once))
+        made.set()
+
+    with open(lambda: nsh.text(lambda: f"n={count()}")) as app:
+        run_in_thread(make)
+        app.wait_for("n=1")
+        count.set(7)
+        app.wait_for("n=7")
+    assert seen == [0]
+
+
 def test_effect_exception_in_an_app_is_logged_and_it_keeps_running(caplog):
     count = nsh.signal(0)
     seen = []
