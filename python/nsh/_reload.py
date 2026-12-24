@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from nsh import _engine, _signals
+from nsh._each import each
 from nsh._signals import Signal, signal
 
 logger = logging.getLogger("nsh")
@@ -157,15 +158,16 @@ class Reloader:
     def root(self) -> Callable[[], Any]:
         """The window's root: the latest one, made again on each reload."""
 
-        def region() -> Any:
-            self._version()  # read, so a reload re-makes this region
+        def content(_version: Any) -> Any:
             root = self._root
             with self._keeper.recording():
                 return root() if callable(root) else root
 
         def Reloading() -> Any:  # noqa: N802 (a component)
             self._version = signal(0)
-            return region
+            # A row per version, as `each` doesn't track what the root reads:
+            # like without reload, that must not make the root again.
+            return each(lambda: [self._version()], content)
 
         return Reloading
 

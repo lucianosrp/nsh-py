@@ -74,6 +74,30 @@ def test_a_broken_edit_keeps_the_old_view(tmp_path, caplog):
     assert "Reload of app.py failed" in caplog.text
 
 
+def test_a_signal_read_in_the_root_does_not_make_it_again(tmp_path):
+    # As without reload: a plain read is read once. It made the root again
+    # on each change, with new signals.
+    script = tmp_path / "app.py"
+    script.write_text("""
+import nsh
+
+def App():
+    count = nsh.signal(0)
+    return nsh.view(
+        nsh.text(f"once {count()}"),
+        nsh.text(lambda: f"now {count()}"),
+        nsh.button("+1", on_press=lambda: count.update(lambda n: n + 1)),
+    )
+
+nsh.run(App)
+""")
+    with open(Reloader(script).root()) as app:
+        app.press("+1")
+        app.press("+1")
+        app.wait_for("now 2")
+        assert app.shows("once 0")
+
+
 def test_the_watcher_notices_a_save(tmp_path):
     script = tmp_path / "app.py"
     write(script, "v1")
