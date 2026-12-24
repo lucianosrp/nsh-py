@@ -100,6 +100,27 @@ def test_empty_data():
     assert t.children[1].props["content"] == "No rows"
 
 
+@pytest.mark.parametrize("index", [None, True])
+def test_column_options_wait_for_the_first_records(index):
+    # No records name no columns, so `widths` raised and the table was blank.
+    def App():
+        people = nsh.signal([])
+        return nsh.view(
+            nsh.button("Load", on_press=lambda: people.set([{"name": "Ada"}])),
+            nsh.table(
+                people,
+                index=index,
+                widths={"name": "w-48"},
+                cell_class={"name": lambda value: "font-medium"},
+            ),
+        )
+
+    with open(App) as app:
+        assert app.shows("No rows")
+        app.press("text:Load")
+        app.wait_for("Ada")
+
+
 def test_row_numbers_with_index_true():
     t = nsh.table([{"a": "x"}, {"a": "y"}], index=True)
     assert header_of(t) == ["", "a"]
