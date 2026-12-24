@@ -204,7 +204,8 @@ def set_interval(seconds: float, fn: Callable[..., Any], *args: Any) -> Timer:
     """Run `fn(*args)` on the app's thread every `seconds` until cancelled.
 
     Same rules as `set_timeout`. Late wake-ups don't pile up calls, and an
-    interval is never shorter than a millisecond.
+    interval is never shorter than a millisecond. An `fn` that takes longer
+    than `seconds` runs again once the app has had its turn.
     """
     return _timer(seconds, fn, args, repeat=True)
 

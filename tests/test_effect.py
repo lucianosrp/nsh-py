@@ -2,6 +2,7 @@
 
 import logging
 import threading
+import time
 
 import pytest
 
@@ -331,6 +332,47 @@ def test_timer_made_from_a_thread_and_cancelled_before_it_starts():
         nsh.call_soon(lambda: None)
         threading.Event().wait(0.1)
     assert log == []
+
+
+def test_a_slow_interval_leaves_the_app_its_turn():
+    # A run longer than the period made the next one start at once: no press
+    # was handled and nothing was drawn until the function got faster.
+    runs, pressed_at = [], []
+
+    def slow():
+        runs.append(1)
+        if len(runs) < 100:  # so that a failure ends
+            time.sleep(0.03)
+
+    def App():
+        nsh.set_interval(0.01, slow)
+        return nsh.button("Go", on_press=lambda: pressed_at.append(len(runs)))
+
+    with open(App) as app:
+        wait_until(lambda: runs)
+        app.press("text:Go")
+        wait_until(lambda: pressed_at)
+    assert pressed_at[0] < 100
+
+
+def test_a_slow_interval_does_not_wait_a_whole_period():
+    # Just over its period, it would run half as often.
+    ended, gaps = [], []
+
+    def slow():
+        if ended:
+            gaps.append(time.perf_counter() - ended[-1])
+        if len(ended) < 20:  # so that a failure ends
+            time.sleep(0.11)
+        ended.append(time.perf_counter())
+
+    def App():
+        nsh.set_interval(0.1, slow)
+        return nsh.text("up")
+
+    with open(App):
+        wait_until(lambda: len(gaps) >= 4)
+    assert min(gaps) < 0.05
 
 
 def test_set_interval_from_a_thread():
