@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from nsh import _engine, _signals
+from nsh._each import each
 from nsh._signals import Signal, signal
 
 logger = logging.getLogger("nsh")
@@ -109,6 +110,12 @@ class _Keeper:
         """The reload failed: the old view, and its signals, stay."""
         self.live, self.saved = self._previous, {}
 
+    def restore(self) -> None:
+        """The new root failed to render: the old one renders again, and its
+        signals start from the values they had."""
+        self.failed()
+        self.saved = {key: s._value for key, s in self.live.items()}
+
     def _make(self, value: Any, where: tuple[str, Any] | None = None) -> Signal[Any]:
         """`where` is (name, group) when the caller knows better than the
         stack: a class component's fields are keyed by its class, and
@@ -167,6 +174,7 @@ class Reloader:
     def __init__(self, script: str | Path, root: Any = None) -> None:
         self.script = Path(script).resolve()
         self._root = root
+        self._shown: tuple[Any] | None = None  # the last root that rendered
         self._version: Any = None  # made on the app thread, by root()
         self._mtimes: dict[Path, float] = {}
         self._broken: dict[Path, float] = {}  # files the last failed reload stopped in
@@ -179,15 +187,29 @@ class Reloader:
     def root(self) -> Callable[[], Any]:
         """The window's root: the latest one, made again on each reload."""
 
-        def region() -> Any:
-            self._version()  # read, so a reload re-makes this region
+        def content(_version: Any) -> Any:
             root = self._root
-            with self._keeper.recording():
-                return root() if callable(root) else root
+            try:
+                with self._keeper.recording():
+                    shown = root() if callable(root) else root
+            except Exception:
+                if self._shown is None:
+                    raise
+                logger.exception("%s failed to show; keeping the old view", self.script.name)
+                self._root, self._shown = self._shown[0], None
+                self._keeper.restore()
+                # Again from the start: that ends what the new code had begun
+                # (its timers and effects) before it raised.
+                _engine.call_soon(self._show)
+                return None
+            self._shown = (root,)
+            return shown
 
         def Reloading() -> Any:  # noqa: N802 (a component)
             self._version = signal(0)
-            return region
+            # A row per version, as `each` doesn't track what the root reads:
+            # like without reload, that must not make the root again.
+            return each(lambda: [self._version()], content)
 
         return Reloading
 
@@ -205,10 +227,14 @@ class Reloader:
             logger.exception("Reload of %s failed; keeping the old view", self.script.name)
             return False
         self._root = root
-        if self._version is not None:
-            self._version.update(lambda n: n + 1)
+        self._show()
         logger.info("Reloaded %s", self.script.name)
         return True
+
+    def _show(self) -> None:
+        """Make the window's content again, from the current root."""
+        if self._version is not None:
+            self._version.update(lambda n: n + 1)
 
     def watch(self) -> None:
         """Watch the files from a daemon thread; reload on a change."""

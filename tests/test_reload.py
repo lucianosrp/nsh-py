@@ -75,6 +75,80 @@ def test_a_broken_edit_keeps_the_old_view(tmp_path, caplog):
     assert "Reload of app.py failed" in caplog.text
 
 
+def test_new_code_that_raises_keeps_the_old_view(tmp_path, caplog):
+    # The script runs, but its component raises: the window went blank.
+    source = """
+import nsh
+total = nsh.signal(0)
+
+def App():
+    count = nsh.signal(0)
+    nsh.set_interval(0.02, lambda: TICKS.append("LABEL"))
+    BODY
+    def add():
+        count.update(lambda n: n + 1)
+        total.update(lambda n: n + 1)
+    return nsh.view(
+        nsh.text(lambda: f"LABEL {count()} of {total()}"), nsh.button("+1", on_press=add)
+    )
+
+nsh.run(App)
+"""
+
+    def write_app(label, body="pass"):
+        script.write_text(source.replace("LABEL", label).replace("BODY", body))
+
+    script = tmp_path / "app.py"
+    write_app("v1")
+    builtins.TICKS = ticks = []
+    try:
+        reloader = Reloader(script)
+        with open(reloader.root()) as app:
+            app.press("+1")
+            app.wait_for("v1 1 of 1")
+            write_app("v2", body="oops")
+            nsh.call_soon(reloader.reload)
+            deadline = time.monotonic() + 5
+            while "failed to show" not in caplog.text and time.monotonic() < deadline:
+                time.sleep(0.02)
+            time.sleep(0.1)
+            app.wait_for("v1 1 of 1")
+            app.press("+1")  # the old view still works
+            app.wait_for("v1 2 of 2")
+            before = ticks.count("v2")
+            time.sleep(0.2)
+            assert ticks.count("v2") == before  # the new code's timer has ended
+            write_app("v3")
+            nsh.call_soon(reloader.reload)
+            app.wait_for("v3 2 of 2")
+    finally:
+        del builtins.TICKS
+
+
+def test_a_signal_read_in_the_root_does_not_make_it_again(tmp_path):
+    # As without reload: a plain read is read once. It made the root again
+    # on each change, with new signals.
+    script = tmp_path / "app.py"
+    script.write_text("""
+import nsh
+
+def App():
+    count = nsh.signal(0)
+    return nsh.view(
+        nsh.text(f"once {count()}"),
+        nsh.text(lambda: f"now {count()}"),
+        nsh.button("+1", on_press=lambda: count.update(lambda n: n + 1)),
+    )
+
+nsh.run(App)
+""")
+    with open(Reloader(script).root()) as app:
+        app.press("+1")
+        app.press("+1")
+        app.wait_for("now 2")
+        assert app.shows("once 0")
+
+
 def test_the_watcher_notices_a_save(tmp_path):
     script = tmp_path / "app.py"
     write(script, "v1")
