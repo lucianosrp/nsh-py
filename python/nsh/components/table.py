@@ -162,8 +162,9 @@ def _parts(data: Any, o: _Options) -> list[Child]:
     formats = [_formatter(o.format, label) for label in labels]
     given = o.widths or {}
     cell_classes = o.cell_class or {}
+    no_columns = len(labels) == n_index  # records that haven't come yet name none
     for column in (*given, *cell_classes):
-        if column not in labels and str(column) not in names:
+        if not no_columns and column not in labels and str(column) not in names:
             raise ValueError(f"nsh.table: no column {column!r} (columns: {names})")
     widths = [
         given.get(label, given.get(name, INDEX_WIDTH if c < n_index else DEFAULT_WIDTH))
