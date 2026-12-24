@@ -38,6 +38,27 @@ def test_checkbox_props():
     assert isinstance(own["checked"], nsh.Signal) and own["checked"]() is True
 
 
+@pytest.mark.parametrize("toggle", [nsh.checkbox, nsh.switch])
+def test_a_new_label_keeps_the_toggles_state(toggle):
+    # Checking the label's type read the signal, so in a region (`lambda:`)
+    # a new label made the toggle again, off.
+    changes = []
+    label = nsh.signal("Fast")
+
+    def App():
+        return nsh.view(
+            lambda: toggle(label, on_change=changes.append, test_id="t"),
+            nsh.button("rename", on_press=lambda: label.set("Slow")),
+        )
+
+    with open(App) as app:
+        app.press("id:t")
+        app.press("text:rename")
+        app.wait_for("Slow")
+        app.press("id:t")
+    assert changes == [True, False]
+
+
 def test_pressing_toggles_the_signal():
     def App():
         agree = nsh.signal(False)

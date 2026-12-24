@@ -36,7 +36,7 @@ def state(
 def check_label(name: str, label: object) -> None:
     """Raise when `label` looks like the value: the label comes first and
     the value is `checked=` (`nsh.checkbox("I agree", checked=agree)`)."""
-    if isinstance(label, bool) or (isinstance(label, Signal) and isinstance(label.value, bool)):
+    if isinstance(label, bool) or (isinstance(label, Signal) and isinstance(label.peek(), bool)):
         raise TypeError(
             f"nsh.{name}() takes the label first; pass the value as checked=, "
             f'as in nsh.{name}("I agree", checked=agree)'
