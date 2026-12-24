@@ -2,56 +2,59 @@
 
 [![Made at PyCon HK 2026](docs/images/pyconhk-2026-badge.svg)](https://pycon.hk/2026/)
 
-<img width="1200" alt="nsh-py: native apps in plain Python, on macOS, Windows and Linux, powered by Native Shell. Two app windows: a focus timer and a live cluster-load monitor." src="docs/images/banner.png" />
+<img width="1200" alt="nsh-py: native apps in plain Python, on macOS, Windows and Linux, powered by Native Shell. An app window: a sales dashboard with filters, three numbers, charts and a table." src="docs/images/banner.png" />
 
 **Native apps in plain Python.** nsh-py brings [Native Shell (NSH)](https://nsh.dev) to Python: you write
 functions, signals and Tailwind classes, and get a real native window on macOS (AppKit), Windows (Win32) and
 Linux (GTK 4), with the platform's own text, input and accessibility. No web view, no JavaScript, nothing to
 compile: wheels come prebuilt.
 
-The monitor in the banner is the whole program below. A timer changes one signal, and every bar, label and the
-"Busiest" line follow it, with no callbacks to wire up:
+Give a table and some charts the same DataFrame, and a filter over it updates them all. This is a whole app:
 
 ```python
-import random
+import pandas as pd
 
 import nsh
 
-SERVICES = ["api", "auth", "search", "billing", "email"]
+SALES = pd.read_csv("sales.csv", parse_dates=["date"])
 
 
-def jiggle(load):
-    return {s: min(98, max(2, n + random.randint(-15, 15))) for s, n in load.items()}
+def Dashboard():
+    region = nsh.signal("All")
 
+    @nsh.computed
+    def data():
+        return SALES if region() == "All" else SALES[SALES["region"] == region()]
 
-def Monitor():
-    load = nsh.signal(dict.fromkeys(SERVICES, 40))
-    nsh.set_interval(0.5, lambda: load.update(jiggle))
-    busiest = nsh.computed(lambda: max(load(), key=load().get))
-
-    def row(service):
-        def pct():
-            return load()[service]
-
-        return nsh.view(
-            nsh.text(service, class_="w-16"),
-            nsh.progress(pct, class_="flex-1"),
-            nsh.text(lambda: f"{pct()}%", class_="w-10"),
-            class_="flex-row items-center gap-3",
-        )
-
-    return nsh.card(
-        *[row(s) for s in SERVICES],
-        title="Cluster load",
-        description=lambda: f"Busiest: {busiest()}",
-        class_="m-6 w-96",
+    return nsh.view(
+        nsh.select(region, options=["All", "North", "South", "East", "West"]),
+        nsh.view(
+            nsh.metric("Revenue", lambda: data()["revenue"].sum(), format="${:,.0f}"),
+            nsh.line_chart(data, x="date", y="revenue", class_="flex-1"),
+            nsh.bar_chart(data, x="product", y="revenue", class_="flex-1"),
+            class_="flex-row gap-6",
+        ),
+        nsh.data_table(data, class_="flex-1"),  # scrolls, sorts and selects 1,000,000 rows
+        class_="flex-1 p-6 gap-4",
     )
 
 
-nsh.run(Monitor, title="Monitor")
+nsh.run(Dashboard, title="Sales", size=(1100, 720))
 ```
 
-More in [`examples/`](examples/): a focus timer, a task list, a poll, a sales dashboard, a DataFrame viewer.
+With a few more filters and charts it is the dashboard in the banner,
+[`examples/sales_dashboard.py`](examples/sales_dashboard.py):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dashboard-dark.png">
+  <img width="1000" alt="A sales dashboard: filters, three numbers with their trends, a line chart by region with a tooltip, a bar chart, a donut and a table of orders." src="docs/images/sales-dashboard-light.png">
+</picture>
+
+Rows are read as they come into view and charts are grouped in Rust, so 100,000 of them scroll in under half a
+millisecond a frame. Polars, NumPy and a plain list of dicts work too: no library is required. The guide:
+[**Data apps**](docs/data-apps.md).
+
+More in [`examples/`](examples/): a live monitor, a focus timer, a task list, a poll, a DataFrame viewer.
 
 ## Features
 
@@ -64,39 +67,6 @@ More in [`examples/`](examples/): a focus timer, a task list, a poll, a sales da
 - **Made for data:** tables of a million rows and interactive charts, straight from pandas, Polars or plain Python.
 - **Tested headless:** `nsh.testing` runs your app without a window, so pytest can press buttons and type text
   in CI.
-
-## Data apps
-
-Give a table and some charts the same DataFrame, and a filter over it updates them all:
-
-```python
-import nsh
-
-def Dashboard():
-    region = nsh.signal("All")
-
-    @nsh.computed
-    def data():                          # SALES is a pandas DataFrame
-        return SALES if region() == "All" else SALES[SALES["region"] == region()]
-
-    return nsh.view(
-        nsh.select(region, options=["All", "North", "South"]),
-        nsh.metric("Revenue", lambda: data()["revenue"].sum(), format="${:,.0f}"),
-        nsh.line_chart(data, x="date", y="revenue"),
-        nsh.bar_chart(data, x="product", y="revenue"),
-        nsh.data_table(data),            # scrolls, sorts and selects 1,000,000 rows
-        class_="p-6 gap-4",
-    )
-```
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/sales-dashboard-dark.png">
-  <img width="1000" alt="A sales dashboard: filters, three numbers with their trends, a line chart by region with a tooltip, a bar chart, a donut and a table of orders." src="docs/images/sales-dashboard-light.png">
-</picture>
-
-That one is [`examples/sales_dashboard.py`](examples/sales_dashboard.py). Rows are read as they come into
-view and charts are grouped in Rust, so 100,000 of them scroll in under half a millisecond a frame. Polars,
-NumPy and a plain list of dicts work too: no library is required. The guide: [**Data apps**](docs/data-apps.md).
 
 ## The basics
 
