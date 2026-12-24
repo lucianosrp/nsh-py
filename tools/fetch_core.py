@@ -27,6 +27,7 @@ the core may not match your checkout: rebase on main, or build locally with
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -43,7 +44,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_DIR = REPO_ROOT / "python" / "nsh"
 MARKER = PACKAGE_DIR / ".dev-core"
-"""Written after a fetch: the commit of the core in ``python/nsh``."""
+"""Written after a fetch: the commit of the core in ``python/nsh`` and a hash
+of the file, as a local build (`uv run`) replaces the file but not this."""
 
 DEFAULT_BASE_URL = "https://github.com/lucianosrp/nsh-py/releases/download/dev-core"
 URL_ENV = "NSH_DEV_CORE_URL"
@@ -150,6 +152,19 @@ def read_marker(path: Path = MARKER) -> str | None:
         return None
 
 
+def fetched_commit(cores: list[Path], marker: Path) -> str | None:
+    """The commit *cores* were fetched from, or None if they were built here."""
+    commit, _, fingerprint = (read_marker(marker) or "").partition(" ")
+    return commit if cores and fingerprint == core_hash(cores) else None
+
+
+def core_hash(cores: list[Path]) -> str:
+    digest = hashlib.sha256()
+    for path in cores:
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
 # ---------------------------------------------------------------------------
 # I/O
 # ---------------------------------------------------------------------------
@@ -206,7 +221,7 @@ def run(base_url: str, force: bool, dry_run: bool, require_match: bool = False) 
     print(f"Prebuilt core: {wheel_name} (built from commit {short})")
 
     present = existing_cores(PACKAGE_DIR)
-    marker = read_marker()
+    marker = fetched_commit(present, MARKER)
     if present and marker == commit and not force:
         print(f"python/nsh/ already has the core from {short}. Nothing to do (--force to redo).")
         return 0
@@ -246,7 +261,7 @@ def run(base_url: str, force: bool, dry_run: bool, require_match: bool = False) 
         for old in present:
             old.unlink()
         written = extract_core(wheel, PACKAGE_DIR)
-    MARKER.write_text(commit + "\n", encoding="utf-8")
+    MARKER.write_text(f"{commit} {core_hash(written)}\n", encoding="utf-8")
     for path in written:
         print(f"Wrote {path.relative_to(REPO_ROOT).as_posix()}")
     if key.startswith("linux-"):

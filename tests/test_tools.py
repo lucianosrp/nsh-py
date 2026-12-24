@@ -219,6 +219,33 @@ def test_read_marker(tmp_path):
     assert fetch_core.read_marker(marker) == "abc123"
 
 
+def test_a_local_build_after_a_fetch_is_fetched_over(tmp_path, monkeypatch, capsys):
+    # `uv run` replaces the fetched core. The marker stayed, so the tool said
+    # "already has the core" and left the local build.
+    release, package = tmp_path / "release", tmp_path / "repo" / "nsh"
+    release.mkdir()
+    package.mkdir(parents=True)
+    _fake_wheel(release / "core.whl")
+    manifest = {**MANIFEST, "wheels": {fetch_core.platform_key(): "core.whl"}}
+    (release / "manifest.json").write_text(json.dumps(manifest))
+    monkeypatch.setattr(fetch_core, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(fetch_core, "PACKAGE_DIR", package)
+    monkeypatch.setattr(fetch_core, "MARKER", package / ".dev-core")
+    monkeypatch.setattr(fetch_core, "load_source_hash", lambda: MANIFEST["source_hash"])
+
+    def fetch():
+        assert fetch_core.main(["--base-url", release.as_uri()]) == 0
+        return capsys.readouterr().out
+
+    core = package / "_core.abi3.so"
+    assert "Wrote repo/nsh/_core.abi3.so" in fetch()
+    assert "Nothing to do" in fetch()
+    core.write_bytes(b"a local build")
+    assert "probably a local build. It will be overwritten" in fetch()
+    assert core.read_bytes() == b"\x7fELF fake core"
+    assert "Nothing to do" in fetch()
+
+
 # --- run.py ----------------------------------------------------------------
 
 
