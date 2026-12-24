@@ -45,7 +45,9 @@ def find_site() -> Path:
     # A checkout: python/nsh/_web.py -> the repo root.
     candidates.append(Path(__file__).resolve().parents[2] / "web" / "pyodide" / "site")
     for site in candidates:
-        if (site / "index.html").is_file() and any(site.glob("nsh_py-*pyemscripten*.whl")):
+        # `build.sh` makes the last two; the page is in the repo.
+        page = (site / "index.html").is_file() and (site / "nsh.js").is_file()
+        if page and any(site.glob("nsh_py-*pyemscripten*.whl")):
             return site
     raise RuntimeError(
         'platform="web" needs the web build of nsh-py, and none was found in '

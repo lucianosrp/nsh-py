@@ -21,15 +21,20 @@
   const step = (s) => { status.textContent = s; console.log("[spike]", s); };
   const WHEEL = "nsh_py-0.0.1-cp310-abi3-pyemscripten_2026_0_wasm32.whl";
 
-  // Pyodide instantiates the extension; its `nsh` imports (NSH's browser
-  // functions) come from the player. Catch that instantiation, add them,
-  // and keep the instance.
+  // NSH's player wants to load an `nsh.wasm` of its own. Here NSH is inside
+  // the Python extension, which Pyodide loads. So until both have started,
+  // we stand between them and WebAssembly: the player gets the extension's
+  // instance as its module's, and the extension gets the player's browser
+  // functions as its `nsh` imports.
+  let pyodide = null;
   let nshImports = null;
   let instance = null;
   const importsNsh = (m) => WebAssembly.Module.imports(m).some((i) => i.module === "nsh");
   const withNsh = (imports) => ({ ...imports, nsh: nshImports });
   const instantiate = WebAssembly.instantiate;
   WebAssembly.instantiate = async function (source, imports) {
+    // Only the player passes `nsh` imports.
+    if (imports?.nsh) return loadExtension(imports.nsh);
     const module = source instanceof WebAssembly.Module ? source : await WebAssembly.compile(source);
     if (!importsNsh(module)) return instantiate.call(this, source, imports);
     const made = await instantiate.call(this, module, withNsh(imports));
@@ -43,28 +48,31 @@
   };
   WebAssembly.Instance.prototype = Instance.prototype;
 
+  // What the player compiles as its `nsh.wasm`: an empty module.
+  const EMPTY_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
+
+  async function loadExtension(imports) {
+    nshImports = imports;
+    step("installing nsh-py…");
+    await pyodide.loadPackage("micropip");
+    await pyodide.pyimport("micropip").install(new URL(WHEEL, location.href).href);
+    pyodide.runPython("import nsh._core");
+    // Both have what they need: put WebAssembly back.
+    WebAssembly.instantiate = instantiate;
+    WebAssembly.Instance = Instance;
+    if (!instance) throw new Error("the extension was not instantiated through the hook");
+    // A side module exports no memory: it shares Pyodide's (which grows).
+    const memory = { get buffer() { return pyodide._module.HEAPU8.buffer; } };
+    return { exports: new Proxy(instance.exports, { get: (all, name) => (name === "memory" ? memory : all[name]) }) };
+  }
+
   try {
     step("loading Pyodide…");
-    const pyodide = await loadPyodide();
+    pyodide = await loadPyodide();
     window.pyodide = pyodide;
-    const player = await createPlayer(document.getElementById("app"), {
-      instantiate: async (imports) => {
-        nshImports = imports.nsh;
-        step("installing nsh-py…");
-        await pyodide.loadPackage("micropip");
-        await pyodide.pyimport("micropip").install(new URL(WHEEL, location.href).href);
-        pyodide.runPython("import nsh._core");
-        // Only needed while the extension loads: put WebAssembly back.
-        WebAssembly.instantiate = instantiate;
-        WebAssembly.Instance = Instance;
-        if (!instance) throw new Error("the extension was not instantiated through the hook");
-        // A side module exports no memory: it shares Pyodide's (which grows).
-        const memory = { get buffer() { return pyodide._module.HEAPU8.buffer; } };
-        return { exports: instance.exports, memory };
-      },
-    });
+    const player = await createPlayer(document.getElementById("app"), { wasm: new Response(EMPTY_WASM) });
     window.player = player;
-    // ?app=examples/poll.py runs one of the repo's examples (build.sh
+  // ?app=examples/poll.py runs one of the repo's examples (build.sh
     // copies them next to this page); the counter by default.
     const app = new URLSearchParams(location.search).get("app") ?? "counter.py";
     step("running " + app + "…");

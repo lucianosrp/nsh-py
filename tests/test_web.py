@@ -13,10 +13,11 @@ from nsh import _web
 
 @pytest.fixture
 def site(tmp_path, monkeypatch):
-    """A fake web build: the page and a wheel."""
+    """A fake web build: the page, NSH's script and a wheel."""
     site = tmp_path / "site"
     site.mkdir()
     (site / "index.html").write_text("<p>page</p>")
+    (site / "nsh.js").write_text("// NSH")
     (site / "nsh_py-0.0.1-cp310-abi3-pyemscripten_2026_0_wasm32.whl").write_bytes(b"wheel")
     monkeypatch.setenv("NSH_WEB_SITE", str(site))
     return site
@@ -67,6 +68,14 @@ def test_the_url_names_the_script(server, script):
 def test_a_missing_web_build_says_how_to_make_it(tmp_path, monkeypatch):
     monkeypatch.setenv("NSH_WEB_SITE", str(tmp_path))
     monkeypatch.setattr(_web, "__file__", str(tmp_path / "a" / "b" / "_web.py"))
+    with pytest.raises(RuntimeError, match="web/pyodide/build.sh"):
+        _web.find_site()
+
+
+def test_a_web_build_without_nsh_js_is_not_used(site, monkeypatch):
+    """A checkout built before `nsh.js` left the repo: the page can't start."""
+    monkeypatch.setattr(_web, "__file__", str(site / "a" / "b" / "_web.py"))
+    (site / "nsh.js").unlink()
     with pytest.raises(RuntimeError, match="web/pyodide/build.sh"):
         _web.find_site()
 
