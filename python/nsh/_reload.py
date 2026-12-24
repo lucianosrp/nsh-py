@@ -18,7 +18,8 @@ import runpy
 import site
 import sys
 import threading
-from collections.abc import Callable, Iterator
+import traceback
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -135,6 +136,26 @@ class _Keeper:
         return made
 
 
+def _files_of(exc: Exception) -> set[Path]:
+    """The files an exception came through, and the one a syntax error is in:
+    a module that failed to import isn't in `sys.modules`."""
+    names = [frame.f_code.co_filename for frame, _ in traceback.walk_tb(exc.__traceback__)]
+    if isinstance(exc, SyntaxError) and exc.filename:
+        names.append(exc.filename)
+    return {Path(name).resolve() for name in names if not name.startswith("<")}
+
+
+def _times(paths: Iterable[Path]) -> dict[Path, float]:
+    """When each file was last written; 0 for one that is gone."""
+    times = {}
+    for path in paths:
+        try:
+            times[path] = path.stat().st_mtime
+        except OSError:
+            times[path] = 0.0
+    return times
+
+
 class Reloader:
     """Runs `script` for its root, and runs it again on demand.
 
@@ -148,6 +169,7 @@ class Reloader:
         self._root = root
         self._version: Any = None  # made on the app thread, by root()
         self._mtimes: dict[Path, float] = {}
+        self._broken: dict[Path, float] = {}  # files the last failed reload stopped in
         self._stop = threading.Event()
         self._keeper = _Keeper()
         if self._root is None:
@@ -176,7 +198,9 @@ class Reloader:
         self._keeper.save()
         try:
             root = self._run_script()
-        except Exception:
+        except Exception as exc:
+            folder = self.script.parent
+            self._broken = _times(p for p in _files_of(exc) if is_app_module("", p, folder))
             self._keeper.failed()
             logger.exception("Reload of %s failed; keeping the old view", self.script.name)
             return False
@@ -195,10 +219,17 @@ class Reloader:
 
     def _watch(self) -> None:
         while not self._stop.wait(POLL_SECONDS):
-            now = self._snapshot()
-            if now != self._mtimes:
-                self._mtimes = now
+            if self._changed():
                 _engine.call_soon(self.reload)
+
+    def _changed(self) -> bool:
+        """Whether a watched file was written since the last look. Files stay
+        watched once seen: while a reload imports the modules again, or after
+        a typo in one, `sys.modules` lacks them. A new file joins the watched
+        ones; that alone is no change."""
+        before = {**self._broken, **self._mtimes}
+        self._mtimes = self._snapshot()
+        return any(self._mtimes[path] != time for path, time in before.items())
 
     def _run_script(self) -> Any:
         """Run the script as `__main__` with `nsh.run` standing in, and
@@ -241,14 +272,7 @@ class Reloader:
             sys.modules.pop(name, None)
 
     def _snapshot(self) -> dict[Path, float]:
-        paths = {self.script, *self._local_modules().values()}
-        times = {}
-        for path in paths:
-            try:
-                times[path] = path.stat().st_mtime
-            except OSError:
-                times[path] = -1.0
-        return times
+        return _times({self.script, *self._mtimes, *self._broken, *self._local_modules().values()})
 
 
 def show_messages() -> None:
