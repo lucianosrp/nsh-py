@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 import nsh
+from nsh import _reload
 from nsh._reload import Reloader, is_app_module, show_messages
 from nsh.testing import open
 
@@ -86,6 +87,83 @@ def test_the_watcher_notices_a_save(tmp_path):
             app.wait_for("Hello v3 0", timeout=5)
         finally:
             reloader.stop()
+
+
+def save(path, source):
+    """Write `source` in one step, with a new modification time even on
+    coarse clocks, so the watcher sees one change."""
+    draft = path.with_suffix(".draft")
+    draft.write_text(source)
+    save.time = getattr(save, "time", 0) + 1_000_000_000
+    os.utime(draft, ns=(0, save.time))
+    draft.replace(path)
+
+
+def wait_until(check, what):
+    for _ in range(250):
+        if check():
+            return
+        time.sleep(0.02)
+    raise AssertionError(f"never happened: {what}")
+
+
+@pytest.mark.parametrize("app_imports_it", ["from the start", "since the edit"])
+def test_the_watcher_notices_a_fixed_typo_in_a_module(
+    tmp_path, caplog, monkeypatch, app_imports_it
+):
+    # A module that failed to import isn't in sys.modules: it was no longer
+    # watched, so fixing it changed nothing until the script was saved too.
+    monkeypatch.setattr(_reload, "POLL_SECONDS", 0.02)
+    script, module = tmp_path / "app.py", tmp_path / "greeting.py"
+    app_source = "import nsh\nfrom greeting import WORD\nnsh.run(lambda: nsh.text(WORD))\n"
+    save(module, "WORD = 'Hello'\n")
+    if app_imports_it == "from the start":
+        save(script, app_source)
+    else:
+        save(script, "import nsh\nnsh.run(lambda: nsh.text('Hello'))\n")
+    reloader = Reloader(script)
+    with open(reloader.root()) as app:
+        app.wait_for("Hello")
+        reloader.watch()
+        try:
+            save(module, "WORD = 'Hi\n")
+            save(script, app_source)
+            wait_until(lambda: "SyntaxError" in caplog.text, "the reload that fails")
+            time.sleep(0.5)  # a few looks at the files, all as they were
+            save(module, "WORD = 'Hi'\n")
+            app.wait_for("Hi", timeout=5)
+        finally:
+            reloader.stop()
+
+
+def test_a_slow_import_reloads_once(tmp_path, monkeypatch):
+    # While the first module runs, the second isn't in sys.modules yet. The
+    # watcher took that for a change and reloaded, again and again.
+    monkeypatch.setattr(_reload, "POLL_SECONDS", 0.02)
+    monkeypatch.setattr(builtins, "RUNS", runs := [], raising=False)
+    save(tmp_path / "slow_part.py", "import time\ntime.sleep(0.15)\n")
+    save(tmp_path / "greeting.py", "WORD = 'Hello'\n")
+    source = """
+import nsh
+import slow_part
+from greeting import WORD
+RUNS.append(1)
+nsh.run(lambda: nsh.text(WORD + " LABEL"))
+"""
+    script = tmp_path / "app.py"
+    save(script, source.replace("LABEL", "v1"))
+    reloader = Reloader(script)
+    with open(reloader.root()) as app:
+        app.wait_for("Hello v1")
+        reloader.watch()
+        try:
+            save(script, source.replace("LABEL", "v2"))
+            app.wait_for("Hello v2", timeout=5)
+            time.sleep(0.6)
+        finally:
+            reloader.stop()
+            sys.modules.pop("slow_part", None)
+    assert len(runs) == 2  # the first run, and one for the save
 
 
 def test_a_script_without_run_raises(tmp_path):
