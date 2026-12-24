@@ -11,7 +11,8 @@ users get come from a release wheel (`maturin build --release`).
 - table jump: from the first row to the last or back, so every row in view is
   new: the most work a frame can have. A screen of 60 Hz has 16.7 ms for one.
 - table scroll: a frame of scrolling slowly.
-- table sort: from pressing a title until the sorted rows are there.
+- table sort: from pressing a title until the sorted rows are there. (Not until
+  the app is at rest: that takes in a wait for the screen's next frame.)
 - chart: from a DataFrame to what is drawn of it: read, grouped and thinned out.
   The drawing after that is the same for any number of rows.
 """
@@ -57,9 +58,24 @@ def orders(rows: int) -> dict[str, Any]:
 def table(data: Any) -> dict[str, float]:
     found = {}
     selected = nsh.signal(None)
+    drawn: list[float] = []
+
+    def order(value: int) -> str:
+        if not drawn:  # the call comes once the rows being read are on their way
+            nsh.call_soon(lambda: drawn.append(time.perf_counter()))
+        return str(value)
+
+    def sort(title: str) -> float:
+        drawn.clear()
+        start = time.perf_counter()
+        app.press(f"text:{title}")
+        return (drawn[0] - start) * 1000
+
     start = time.perf_counter()
     with open(
-        lambda: nsh.data_table(data, selected=selected, test_id="table", class_="flex-1"),
+        lambda: nsh.data_table(
+            data, selected=selected, format={"order": order}, test_id="table", class_="flex-1"
+        ),
         size=SIZE,
         desktop=True,
     ) as app:
@@ -70,8 +86,8 @@ def table(data: Any) -> dict[str, float]:
         far = 40 * STEP
         took = [clock(lambda: app.scroll("id:table", far)) * STEP / far for _ in range(50)]
         found["scroll, a frame"] = statistics.median(took)
-        found["sort numbers"] = clock(lambda: app.press("text:value_0"))
-        found["sort text"] = clock(lambda: app.press("text:product"))
+        found["sort numbers"] = sort("value_0")
+        found["sort text"] = sort("product")
     return found
 
 

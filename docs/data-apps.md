@@ -158,12 +158,12 @@ per cell or per point while it draws. Milliseconds, for 10 columns:
 
 | Rows | 1,000 | 100,000 | 1,000,000 |
 |---|--:|--:|--:|
-| A frame of scrolling the table | 0.4 | 0.4 | 0.8 |
-| Jumping to its other end | 4 | 4 | 4 |
-| Opening it | 23 | 24 | 23 |
-| Sorting it by a number, pandas / Polars | 7 / 14 | 19 / 14 | 151 / 29 |
-| Reading a line chart of 2 series | 0.6 | 9 | 57 |
-| Reading a bar chart by region | 0.6 | 17 | 144 |
+| A frame of scrolling the table | 0.3 | 0.3 | 0.6 |
+| Jumping to its other end | 5 | 4 | 4 |
+| Opening it | 23 | 15 | 18 |
+| Sorting it by a number, pandas / Polars | 5 / 10 | 16 / 7 | 131 / 26 |
+| Reading a line chart of 2 series | 0.5 | 4 | 47 |
+| Reading a bar chart by region | 0.6 | 11 | 118 |
 
 (A screen of 60 Hz has 16.7 ms for a frame. The best of 7 runs of the release
 build, without the platform's drawing, pandas unless it says otherwise, on a
