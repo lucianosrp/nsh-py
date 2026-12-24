@@ -141,8 +141,14 @@ impl Timer {
                 if !repeat {
                     return;
                 }
-                // Late wakes don't pile up runs.
-                next = (next + period).max(nsh_core::time::now());
+                // Late wakes don't pile up runs. A run that took longer than
+                // the period waits a whole one: a time already past is ready
+                // at once, and the task would never give the app its turn.
+                let now = nsh_core::time::now();
+                next += period;
+                if next <= now {
+                    next = now + period;
+                }
             }
         });
         Ok(())
