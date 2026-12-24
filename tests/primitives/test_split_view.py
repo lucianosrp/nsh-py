@@ -32,7 +32,7 @@ def test_they_share_what_is_left():
     with split(on_resize=heard.append, min_size=(50, 100)) as app:
         app.drag(HANDLE, dx=30)
         app.drag(HANDLE, dx=900)
-    assert heard == [[330, None], [500, None]]
+    assert heard == [[330, None], [499, None]]  # the handle takes 1 of the 600
 
 
 def test_stacked():

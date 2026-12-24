@@ -148,6 +148,27 @@ def test_effect_in_a_component_runs_and_reruns():
         wait_until(lambda: seen == [0, 1, 5])
 
 
+def test_effect_runs_once_for_all_a_handler_writes():
+    log = []
+
+    def App():
+        count, step = nsh.signal(0), nsh.signal(1)
+        double = nsh.computed(lambda: count() * 2)
+        nsh.effect(lambda: log.append((count(), step())))
+
+        def go():
+            count.set(1)
+            log.append(double())  # reads see each write
+            count.set(2)
+            step.set(5)
+
+        return nsh.button("Go", on_press=go)
+
+    with open(App) as app:
+        app.press("Go")
+    assert log == [(0, 1), 2, (2, 5)]
+
+
 def test_effect_in_an_app_reads_computeds_and_runs_on_the_engine():
     import nsh._core as core
 

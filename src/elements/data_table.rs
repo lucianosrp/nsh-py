@@ -79,7 +79,7 @@ pub(super) fn build(
         columns,
     );
 
-    // NSH 0.8.1 draws a title once, and cells by the column they were made
+    // NSH 0.11.0 draws a title once, and cells by the column they were made
     // for: other columns need another table.
     let table = dynamic(move || {
         let (in_view, held) = (in_view.clone(), held.clone());

@@ -206,7 +206,9 @@ Details:
 - **`effect`** is an NSH effect made on the engine (`schedule.rs`
   `Effect`): it runs a Python function now and again when the triggers it
   read notify. The Python side reads signals as usual (`count()` subscribes
-  the running effect). It lives in an owner of its own (so `.dispose()`
+  the running effect). Since NSH 0.10 a handler's writes run it once, after
+  the handler returned; in a posted call or a timer each write still does.
+  It lives in an owner of its own (so `.dispose()`
   works) that the current owner disposes with a cleanup: a component's effect
   ends with the component, a handler's with its element, a posted one with
   the app's root. Made on another thread, it's posted, so its first run
@@ -297,7 +299,7 @@ and what is different.
   feed it straight from Python), a slot setter that takes an element
   (`.indicator(..)`), `.child(..)` for the children, and one listener per
   event (`.on_change(|value: &bool| ..)`). Read the component's file in
-  `nsh-base-0.8.1/src/` for its props and events; nsh-engine's
+  `nsh-base-0.11.0/src/` for its props and events; nsh-engine's
   `tests/engine/rust_styles.rs` styles a switch and a checkbox from Rust.
 - **The component has no look.** nsh-base owns the behaviour (presses,
   keys, the disabled state, the role and value for screen readers) and
