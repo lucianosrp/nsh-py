@@ -15,8 +15,13 @@ KIND = "split_view"
 CLASS = "flex-1 min-h-0"
 """The split view's own classes; the caller's `class_` comes after and wins."""
 PANE_CLASS = "overflow-hidden"
-HANDLE_CLASS = "bg-border group-hover:bg-ring group-active:bg-ring transition"
-THUMB_CLASS = "h-6 w-1 rounded-full bg-muted-foreground opacity-0 group-hover:opacity-60 transition"
+HANDLE_CLASS = (
+    "bg-border group-hover:bg-ring group-active:bg-ring group-focus-visible:bg-ring transition"
+)
+THUMB_CLASS = (
+    "h-6 w-1 rounded-full bg-muted-foreground opacity-0 group-hover:opacity-60 "
+    "group-focus-visible:opacity-60 transition"
+)
 """The grip that shows on a handle under the pointer."""
 
 Sizes = Sequence[float | None]
@@ -42,7 +47,8 @@ def split_view(
     for the pane that still takes what is left, and `on_resize(sizes)` is
     called. Save them to open the app as it was. A **callable** is
     controlled: a drag only calls `on_resize`. No pane gets smaller than
-    `min_size`, one number or one for each.
+    `min_size`, one number or one for each. On Windows and Linux the arrow
+    keys move a handle too, once Tab is on it.
 
     It fills its parent, and each pane its part: give a pane that scrolls
     or stretches `class_="flex-1"`.

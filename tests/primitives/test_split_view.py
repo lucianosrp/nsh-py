@@ -35,6 +35,16 @@ def test_they_share_what_is_left():
     assert heard == [[330, None], [499, None]]  # the handle takes 1 of the 600
 
 
+def test_the_arrow_keys_move_a_handle():
+    sizes = nsh.signal([200, None])
+    with split(sizes=sizes) as app:
+        app.press_key("Tab")
+        app.press_key("Right")
+        app.press_key("Right")
+        app.press_key("Left")
+    assert sizes.peek() == [210, None]
+
+
 def test_stacked():
     heard = []
     with split(vertical=True, sizes=(100, None), on_resize=heard.append) as app:
