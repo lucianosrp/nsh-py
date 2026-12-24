@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections.abc import Callable
 from typing import Any, Literal, get_args
 
@@ -27,6 +28,17 @@ def report_exception(exc: BaseException) -> None:
         # No logging configured: still show the traceback.
         logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
     logger.error("Exception in app code", exc_info=(type(exc), exc, exc.__traceback__))
+
+
+def pick_platform(platform: Any, reload: bool) -> Any:
+    """The platform to run on: the argument, or else `NSH_PLATFORM`."""
+    if platform is None:
+        platform = os.environ.get("NSH_PLATFORM") or None
+    if platform not in (None, *PLATFORMS):
+        raise ValueError(f"platform must be one of {PLATFORMS!r} or None, not {platform!r}")
+    if reload and platform in ("web", "tui"):
+        raise ValueError(f"reload=True doesn't work with platform={platform!r} yet")
+    return platform
 
 
 def run(
@@ -63,18 +75,11 @@ def run(
     With no `platform`, the `NSH_PLATFORM` environment variable picks one,
     so any script runs anywhere unchanged: `NSH_PLATFORM=tui python app.py`.
     """
-    import os
     import sys
 
     from nsh import _web
 
-    if platform is None:
-        platform = os.environ.get("NSH_PLATFORM") or None
-
-    if platform not in (None, *PLATFORMS):
-        raise ValueError(f"platform must be one of {PLATFORMS!r} or None, not {platform!r}")
-    if reload and platform in ("web", "tui"):
-        raise ValueError(f"reload=True doesn't work with platform={platform!r} yet")
+    platform = pick_platform(platform, reload)
     if platform == "web" and not _web.in_browser():
         script = getattr(sys.modules["__main__"], "__file__", None)
         if script is None:

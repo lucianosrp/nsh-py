@@ -62,13 +62,18 @@ def is_app_module(name: str, path: Path, folder: Path) -> bool:
     return not any(path.is_relative_to(p) for p in _INSTALLED) and "site-packages" not in path.parts
 
 
-class _Captured(Exception):
+class _Captured(BaseException):
     """Raised by the stand-in `nsh.run` to stop the script once it has
-    handed over its root, so code after `nsh.run(...)` doesn't run twice."""
+    handed over its root, so code after `nsh.run(...)` doesn't run twice.
+    Not an `Exception`, which the script may catch around `nsh.run`."""
 
     def __init__(self, root: Any) -> None:
         super().__init__()
         self.root = root
+
+
+class _NeverRan(RuntimeError):
+    """The script ended without a call of `nsh.run`."""
 
 
 class _Keeper:
@@ -180,6 +185,7 @@ class Reloader:
         self._broken: dict[Path, float] = {}  # files the last failed reload stopped in
         self._stop = threading.Event()
         self._keeper = _Keeper()
+        self.options: dict[str, Any] = {}  # what the script last passed to nsh.run
         if self._root is None:
             self._root = self._run_script()
         self._mtimes = self._snapshot()
@@ -262,7 +268,8 @@ class Reloader:
         return the root it passes to `nsh.run`."""
         import nsh
 
-        def capture(root: Any = None, **_: Any) -> None:
+        def capture(root: Any = None, **options: Any) -> None:
+            self.options = options
             raise _Captured(root)
 
         real = nsh.run
@@ -280,7 +287,7 @@ class Reloader:
             nsh.run = real
             if added:
                 sys.path.remove(folder)
-        raise RuntimeError(f"{self.script.name} never called nsh.run(...)")
+        raise _NeverRan(f"{self.script.name} never called nsh.run(...)")
 
     def _local_modules(self) -> dict[str, Path]:
         """The app's own imported modules: their file is in the script's
@@ -313,12 +320,15 @@ def show_messages() -> None:
         logger.setLevel(logging.INFO)
 
 
-def run_reloading(script: str | Path, root: Any = None, **options: Any) -> None:
+def run_reloading(script: str | Path, root: Any, **options: Any) -> None:
     """Open the window for `script` and reload it whenever it changes."""
+    _run(Reloader(script, root), **options)
+
+
+def _run(reloader: Reloader, **options: Any) -> None:
     from nsh import _core
 
     show_messages()
-    reloader = Reloader(script, root)
     reloader.watch()
     logger.info("Watching %s for changes", reloader.script.name)
     try:
@@ -340,26 +350,18 @@ def main(argv: list[str]) -> int:
         print(f"error: {argv[0]} is not a file", file=sys.stderr)
         return 2
     sys.argv = [str(script), *argv[1:]]
-    # Run once for the root and the window options, then keep reloading.
-    options: dict[str, Any] = {}
-    import nsh
-
-    def capture(root: Any = None, **kwargs: Any) -> None:
-        options.update(kwargs)
-        raise _Captured(root)
-
-    real = nsh.run
-    nsh.run = capture
+    # Stays there, for what the app imports later (in a handler, say).
     sys.path.insert(0, str(script.resolve().parent))
     try:
-        runpy.run_path(str(script), run_name="__main__")
-    except _Captured as captured:
-        root = captured.root
-    else:
-        print(f"error: {script} never called nsh.run(...)", file=sys.stderr)
+        # Runs the script once, for the root and the window's options.
+        reloader = Reloader(script)
+    except _NeverRan as error:
+        print(f"error: {error}", file=sys.stderr)
         return 2
-    finally:
-        nsh.run = real
+    from nsh._runtime import pick_platform
+
+    options = reloader.options
     options.pop("reload", None)
-    run_reloading(script, root, **options)
+    pick_platform(options.pop("platform", None), reload=True)
+    _run(reloader, **options)
     return 0
