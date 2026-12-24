@@ -245,6 +245,32 @@ def test_effect_disposed_before_it_started_never_runs():
     assert seen == []
 
 
+def test_effect_disposed_in_its_first_run_does_not_run_again():
+    # One made on another thread starts later, on the app's: it can dispose
+    # itself in its first run ("wait for the first value, then stop").
+    count = nsh.signal(0)
+    seen = []
+    handles = []
+    made = threading.Event()
+
+    def once():
+        seen.append(count())
+        made.wait(5)
+        handles[0].dispose()
+
+    def make():
+        handles.append(nsh.effect(once))
+        made.set()
+
+    with open(lambda: nsh.text(lambda: f"n={count()}")) as app:
+        run_in_thread(make)
+        wait_until(lambda: seen == [0])
+        count.set(1)
+        app.wait_for("n=1")
+        nsh.call_soon(lambda: None)
+    assert seen == [0]
+
+
 def test_effect_exception_in_an_app_is_logged_and_it_keeps_running(caplog):
     count = nsh.signal(0)
     seen = []

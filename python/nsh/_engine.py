@@ -77,6 +77,8 @@ class Effect:
         # the component that made it, or the app's root for a posted one.
         if not self._disposed:
             self._core = _core.Effect(self._fn)
+            if self._disposed:  # in that first run, when dispose() found no core
+                self._core.dispose()
 
     @property
     def disposed(self) -> bool:
