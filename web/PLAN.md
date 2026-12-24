@@ -132,7 +132,7 @@ Levers, in order of payoff:
      `embedded` and `dispose()` in nsh.js;
   3. `env` imports on emscripten;
   4. a lean-registry or feature switch in nsh-platform-web.
-- Then drop the hook, the patched `nsh.js` and the patched crates.
+- Then drop the hook. (The patched `nsh.js` and crates are already gone.)
 - Publish `pyemscripten` wheels (TestPyPI first) and an npm/jsDelivr
   package for the loader.
 

@@ -3,7 +3,7 @@
 nsh-py apps run in a browser: Pyodide runs the Python, and NSH's DOM
 backend renders it, with Python handlers, signals, `@nsh.computed`,
 `nsh.table`, `nsh.card` and timers. The same app file runs on desktop and
-on the web. NSH 0.8.1, Pyodide 314.0.7, stable Rust. Not a supported
+on the web. NSH 0.11.0, Pyodide 314.0.7, stable Rust. Not a supported
 target yet: no wheels, no CI.
 
 NSH 0.5.0 has our emscripten libc fix
@@ -36,13 +36,15 @@ The web wheel carries its own copy of `nsh`'s Python: after changing
 The whole extension (PyO3 + NSH core/engine/base + `nsh-platform-web`) is
 built as one Pyodide side module (`wasm32-unknown-emscripten`). In the page:
 
-1. Pyodide loads; `micropip` installs the wheel.
-2. A hook on `WebAssembly.instantiate` adds NSH's `nsh` imports (text
-   measuring, fonts, `submit`, `request_pump`, ...) when Pyodide
-   instantiates the extension, and keeps the instance.
-3. A patched copy of `nsh.js` (`site/nsh.js`, one `instantiate` option in
-   `Player.load`) adopts that instance instead of loading its own module;
-   its memory is Pyodide's.
+1. Pyodide loads. The page then makes NSH's player (`createPlayer` in
+   `nsh.js`), which wants to load an `nsh.wasm` of its own. The page gives
+   it an empty module to compile.
+2. The player asks `WebAssembly.instantiate` for that module's instance. A
+   hook in `index.html` answers: `micropip` installs the wheel, and Pyodide
+   instantiates the extension, with the player's `nsh` imports (text
+   measuring, fonts, `submit`, `request_pump`, ...) added.
+3. The hook gives the player the extension's instance, with Pyodide's
+   memory, and goes away.
 4. The app runs (`counter.py`, or `?app=examples/<name>.py`: `build.sh`
    copies `examples/` next to the page): on the web `nsh.run()` registers
    the root with `nsh_platform_web::set_root`, starts the engine queue and
@@ -55,6 +57,21 @@ and the stopwatch (a class component with `nsh.set_interval`). Earlier, on
 and `class_` update; in the poll, voting re-sorts the table and updates
 the vote count; `nsh.set_interval`/`set_timeout` fire, and
 `nsh.call_soon` called before the app starts runs once its pump does.
+
+`nsh.js` is NSH's own file, unchanged. It isn't in the repo: `build.sh`
+copies it from the `nsh-platform-web` crate in `Cargo.lock`, so it always
+fits the extension. The hook relies on two things in its `Player.load`:
+that it takes a `Response` as `options.wasm`, and that it calls the global
+`WebAssembly.instantiate(module, imports)`. Check them when you update NSH.
+
+## NSH 0.11.0 (2026-12-24)
+
+Skips 0.9 and 0.10. Until now the repo had a copy of `nsh.js` with one
+option added (`instantiate`, in `Player.load`), and each update merged our
+change into the new file. The hook in `index.html` does that job now, so
+the copy is gone. The wheel is 6.1 MB (7.9 MB on 0.8.1). Checked in a
+browser: the counter, the poll and the toggles call their Python handlers
+and show the result.
 
 ## NSH 0.8.1 (2026-12-04)
 
@@ -137,8 +154,8 @@ A cold release build takes about 3 minutes.
 - **Size.** 0.4.0's nsh-base has `parts` and `registry_of(..)`, so a
   web-only registry of the parts nsh-py uses no longer needs a patched
   nsh-platform-web. Then a size profile and wasm-opt (`web/PLAN.md`).
-- **`nsh.js` patch.** To propose upstream (an "adopt this instance"
-  option), or keep a tiny loader of our own.
+- **The hook.** An "adopt this instance" option in NSH's player would
+  replace half of it. To propose upstream.
 - **Not done:** headless tests on wasm (nsh-testing's driver is off
   there); a panic-to-exception test; the page hook should become a small
   JS loader we ship (`nsh-py.js`); `nsh.run()` options (title, size) are
