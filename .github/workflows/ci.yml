@@ -179,13 +179,13 @@ jobs:
         if: env.MODE == 'prebuilt'
         run: |
           python tools/fetch_core.py --require-match
-          python -m pip install pytest pandas
+          python -m pip install pytest pandas polars
 
       - name: Build wheel
         if: env.MODE == 'build'
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "maturin>=1.16,<2" pytest pandas
+          python -m pip install "maturin>=1.16,<2" pytest pandas polars
           maturin build --release -o dist
 
       - name: Install wheel and import
