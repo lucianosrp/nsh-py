@@ -72,10 +72,10 @@ def test_static_value_without_a_callback_still_updates():
 
 @pytest.mark.parametrize("binding", ["signal", "lambda", "computed"])
 def test_options_can_change_while_the_menu_is_open(binding):
-    seen = []
+    # Set from here: the open menu covers what is under it.
+    options, seen = nsh.signal(["Small", "Medium", "Large"]), []
 
     def App():
-        options = nsh.signal(["Small", "Medium", "Large"])
         bound = options
         if binding == "lambda":
 
@@ -88,26 +88,23 @@ def test_options_can_change_while_the_menu_is_open(binding):
         return nsh.view(
             nsh.select(size, options=bound, on_change=seen.append, test_id="size"),
             nsh.text(lambda: f"Size: {size()}"),
-            nsh.button("Replace", on_press=options.setter(["Red", "Blue"])),
-            nsh.button("Empty", on_press=options.setter([])),
-            nsh.button("Restore", on_press=options.setter(["Medium", "Blue"])),
         )
 
-    with open(App) as app:
+    with open(App, desktop=True) as app:
         app.press("id:size")
-        app.press("Replace")
+        options.set(["Red", "Blue"])
         app.wait_for("role:option[Blue]")
         assert not app.shows("Large")
         assert app.shows("Select…")
         assert app.shows("Size: Medium")  # removal doesn't rewrite the signal
         app.press("role:option[Blue]")
         app.wait_for("Size: Blue")
-        app.press("Empty")
+        options.set([])
         app.wait_for("Select…")
         assert app.shows("Size: Blue")
         app.press("id:size")  # an empty menu can still be opened and closed
         app.press("id:size")
-        app.press("Restore")
+        options.set(["Medium", "Blue"])
         app.wait_for("text:Blue")
         assert not app.shows("Select…")
     assert seen == ["Blue"]

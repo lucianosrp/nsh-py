@@ -27,7 +27,7 @@ thread_local! {
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// Quits the app, as the Quit menu item does: its windows close and
-/// `nsh.run` returns (on Windows, NSH 0.6.1's `run_app` ends the process
+/// `nsh.run` returns (on Windows, NSH 0.11.0's `run_app` ends the process
 /// instead). Safe from any thread; does nothing with no app.
 #[pyfunction]
 pub(crate) fn quit() {

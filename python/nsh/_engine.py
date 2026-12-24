@@ -185,7 +185,8 @@ def effect(fn: Callable[[], Any]) -> Effect:
     Made inside the app (in a component, a handler, a posted call), it is
     owned by what made it: a component's effect ends with the component.
     It runs on the app's thread, after the bindings of a change are up to
-    date. From another thread it is made on the app's thread soon, so its
+    date: once, after a handler such as `on_press` returns, however many
+    signals that wrote. From another thread it is made on the app's thread soon, so its
     first run isn't immediate. Made before the app starts, or with no app
     at all, it runs right here and again on whatever thread writes a signal
     it read, until disposed; it isn't tied to a component.
