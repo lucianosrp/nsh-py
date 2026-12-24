@@ -118,6 +118,61 @@ def test_fields_are_inherited():
         app.wait_for("Count: 100")
 
 
+def test_a_subclass_sets_an_inherited_fields_default():
+    # `step = 100` with no annotation hid the field: assigning it set a plain
+    # attribute that nothing followed, and passing it did nothing.
+    class FromTen(Counter):
+        count = 10
+
+    class FromEleven(FromTen):
+        LABEL = "Total"
+
+    with open(FromTen) as app:
+        app.press("+")
+        app.wait_for("Count: 11")
+    with open(lambda: FromEleven(count=20)) as app:
+        app.wait_for("Total: 20")
+        app.press("+")
+        app.wait_for("Total: 21")
+    assert Counter._nsh_fields["count"].default == 0  # the parent keeps its own
+
+
+def test_a_subclass_gives_a_required_field_its_value():
+    class Page(nsh.Component):
+        title: str
+
+        def view(self):
+            return nsh.text(lambda: self.title)
+
+    class Home(Page):
+        title = "Home"
+
+    class Today(Page):
+        @property
+        def title(self):
+            return "Today"
+
+    class Fixed(Page):
+        title: ClassVar[str] = "Fixed"
+
+    with open(lambda: nsh.view(Home(), Today(), Fixed())) as app:
+        assert app.texts() == ["Home", "Today", "Fixed"]
+
+
+def test_fields_come_from_every_base():
+    class Named(nsh.Component):
+        name: str = "Ada"
+
+    class NamedCounter(Counter, Named):
+        def view(self):
+            return nsh.view(super().view(), nsh.text(lambda: f"by {self.name}"))
+
+    with open(lambda: NamedCounter(count=1)) as app:
+        assert app.shows("by Ada")
+        app.press("+")
+        app.wait_for("Count: 2")
+
+
 def test_a_missing_or_unknown_prop_raises():
     class Named(nsh.Component):
         name: str

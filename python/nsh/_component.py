@@ -83,7 +83,8 @@ class Component(metaclass=_ComponentMeta):
 
     - **State:** `count: int = 0` makes a field. Pass `Counter(count=5)` to
       start elsewhere, or pass a signal (`Counter(count=total)`) to share
-      the parent's. A field with no default must be passed.
+      the parent's. A field with no default must be passed. In a subclass,
+      `count = 5` gives the inherited field another default.
     - **`view()`** returns the elements, once. Read fields inside lambdas
       to keep them live: `lambda: f"{self.count}"`. A bare `self.count`
       outside a lambda is read once.
@@ -102,12 +103,23 @@ class Component(metaclass=_ComponentMeta):
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
-        fields = dict(cls._nsh_fields)  # inherited fields come first
+        bases = reversed(cls.__mro__)
+        names = [name for base in bases for name in vars(base).get("_nsh_fields", ())]
         for name, annotation in _annotations(cls).items():
-            if name.startswith("_") or _is_classvar(annotation):
-                continue
-            field = _Field(name, cls.__dict__.get(name, _REQUIRED))
-            setattr(cls, name, field)
+            if _is_classvar(annotation):
+                names = [n for n in names if n != name]  # a constant from here on
+            elif not name.startswith("_"):
+                setattr(cls, name, _Field(name, cls.__dict__.get(name, _REQUIRED)))
+                names.append(name)
+        fields = {}
+        for name in names:  # inherited fields come first
+            field = getattr(cls, name)
+            if not isinstance(field, _Field):
+                if hasattr(type(field), "__get__"):
+                    continue  # a method or a property took its place
+                # `count = 100` in a subclass: the field's new default.
+                field = _Field(name, field)
+                setattr(cls, name, field)
             fields[name] = field
         cls._nsh_fields = fields
         module = sys.modules.get(cls.__module__)
