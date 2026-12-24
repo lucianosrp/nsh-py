@@ -79,6 +79,11 @@ impl Effect {
     }
 }
 
+/// The least time between two runs of an interval. Waiting for a time that
+/// is past returns at once: a function slower than its period would run again
+/// and again, and never give the app its turn.
+const APPS_TURN: Duration = Duration::from_micros(100);
+
 /// A timer: `func(*args)` after `seconds`, or every `seconds`. Made
 /// unarmed; [`arm`](Timer::arm) starts it on the engine. Cancelling is
 /// a flag, so it works from any thread: the function isn't called again
@@ -141,14 +146,8 @@ impl Timer {
                 if !repeat {
                     return;
                 }
-                // Late wakes don't pile up runs. A run that took longer than
-                // the period waits a whole one: a time already past is ready
-                // at once, and the task would never give the app its turn.
-                let now = nsh_core::time::now();
-                next += period;
-                if next <= now {
-                    next = now + period;
-                }
+                // Late wakes don't pile up runs.
+                next = (next + period).max(nsh_core::time::now() + APPS_TURN);
             }
         });
         Ok(())

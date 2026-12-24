@@ -355,6 +355,26 @@ def test_a_slow_interval_leaves_the_app_its_turn():
     assert pressed_at[0] < 100
 
 
+def test_a_slow_interval_does_not_wait_a_whole_period():
+    # Just over its period, it would run half as often.
+    ended, gaps = [], []
+
+    def slow():
+        if ended:
+            gaps.append(time.perf_counter() - ended[-1])
+        if len(ended) < 20:  # so that a failure ends
+            time.sleep(0.11)
+        ended.append(time.perf_counter())
+
+    def App():
+        nsh.set_interval(0.1, slow)
+        return nsh.text("up")
+
+    with open(App):
+        wait_until(lambda: len(gaps) >= 4)
+    assert min(gaps) < 0.05
+
+
 def test_set_interval_from_a_thread():
     log = []
     with open(lambda: nsh.text("up")) as app:
