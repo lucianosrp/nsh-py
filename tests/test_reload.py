@@ -282,6 +282,87 @@ def test_a_class_components_fields_keep_their_values(tmp_path):
 
 
 @pytest.fixture
+def headless_run(monkeypatch):
+    """`python -m nsh.reload` with the test standing in for the window."""
+    from nsh import _core
+    from nsh._reload import main
+
+    def start(script, use=lambda app: None):
+        def run(root, **options):
+            start.options = options
+            with open(root) as app:
+                use(app)
+
+        monkeypatch.setattr(_core, "run", run)
+        monkeypatch.setattr(sys, "argv", sys.argv)
+        monkeypatch.setattr(sys, "path", list(sys.path))
+        return main([str(script)])
+
+    return start
+
+
+def test_the_command_keeps_module_level_signals(tmp_path, headless_run):
+    # The first run of the script wasn't recorded, so the first reload lost
+    # the values of the signals made outside a component.
+    source = """
+import nsh
+count = nsh.signal(0)
+nsh.run(lambda: nsh.view(
+    nsh.text(lambda: f"LABEL {count()}"),
+    nsh.button("+1", on_press=lambda: count.update(lambda n: n + 1)),
+), title="Count")
+"""
+    script = tmp_path / "app.py"
+    script.write_text(source.replace("LABEL", "v1"))
+
+    def use(app):
+        app.press("+1")
+        app.wait_for("v1 1")
+        script.write_text(source.replace("LABEL", "v2"))
+        os.utime(script, ns=(0, 1_000_000_000))
+        app.wait_for("v2 1")
+
+    assert headless_run(script, use) == 0
+    assert headless_run.options == {"title": "Count"}
+
+
+def test_the_command_takes_a_script_that_names_its_platform(tmp_path, headless_run, monkeypatch):
+    # TypeError: run() got an unexpected keyword argument 'platform'
+    script = tmp_path / "app.py"
+    script.write_text("import nsh\nnsh.run(lambda: 'hi', platform='native')\n")
+    assert headless_run(script) == 0
+    assert headless_run.options == {}
+    script.write_text("import nsh\nnsh.run(lambda: 'hi', platform='tui')\n")
+    with pytest.raises(ValueError, match="reload=True doesn't work with platform='tui' yet"):
+        headless_run(script)
+    script.write_text("import nsh\nnsh.run(lambda: 'hi')\n")
+    monkeypatch.setenv("NSH_PLATFORM", "web")
+    with pytest.raises(ValueError, match="reload=True doesn't work with platform='web' yet"):
+        headless_run(script)
+
+
+def test_the_command_reports_a_script_without_run(tmp_path, headless_run, capsys):
+    script = tmp_path / "app.py"
+    script.write_text("import nsh\n")
+    assert headless_run(script) == 2
+    assert "error: app.py never called nsh.run(...)" in capsys.readouterr().err
+
+
+def test_a_script_may_catch_exceptions_around_run(tmp_path):
+    # `except Exception` caught what hands over the root too.
+    script = tmp_path / "app.py"
+    script.write_text("""
+import nsh
+try:
+    nsh.run(lambda: nsh.text("hi"))
+except Exception:
+    print("the app crashed")
+""")
+    with open(Reloader(script).root()) as app:
+        app.wait_for("hi")
+
+
+@pytest.fixture
 def bare_logging(monkeypatch):
     """No logging set up, as in a plain script; restored afterwards.
 
