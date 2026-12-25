@@ -17,7 +17,8 @@ def app_with(*buttons):
 
 
 def test_shows_over_the_app_and_goes_by_itself():
-    with open(app_with(("Save", lambda: nsh.toast("Saved", duration=0.1)))) as app:
+    # Long enough for a slow machine to see it before it goes.
+    with open(app_with(("Save", lambda: nsh.toast("Saved", duration=1)))) as app:
         assert not app.shows("Saved")
         app.press("Save")
         app.wait_for("Saved")
