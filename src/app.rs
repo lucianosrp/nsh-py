@@ -1,7 +1,8 @@
 //! `nsh.run()`: opens a window on the platform's main loop.
 //!
-//! The calling thread (Python's main thread) runs the GTK/AppKit/Win32 loop
-//! with the GIL released; the app's code runs on the "nsh-engine" thread
+//! The calling thread (Python's main thread) runs the GTK/AppKit loop with
+//! the GIL released, or on Windows waits for the thread that runs the Win32
+//! one (`app_windows.rs`); the app's code runs on the "nsh-engine" thread
 //! (see `docs/architecture.md`).
 
 use std::{rc::Rc, sync::Mutex};
@@ -13,8 +14,9 @@ use pyo3::prelude::*;
 use nsh_platform_linux as platform;
 #[cfg(target_os = "macos")]
 use nsh_platform_macos as platform;
+
 #[cfg(target_os = "windows")]
-use nsh_platform_windows as platform;
+use crate::app_windows::run_app;
 
 /// What the window shows: a component written in Rust (for the spike and
 /// smoke tests) or a Python factory.
@@ -157,23 +159,28 @@ pub(crate) fn run(
     *MAIN_WINDOW.lock().unwrap_or_else(|e| e.into_inner()) = Some((title.clone(), size));
     crate::queue::begin();
 
-    let interrupted = py.detach(move || {
-        platform::set_ui_sets(vec![nsh_base::registry()]);
-        let watcher = interrupt::install();
-        let _ = platform::run_app(
-            platform::AppSource::Rust(app_root().app_id(app_id.clone())),
-            platform::AppOptions {
-                title,
-                size,
-                app_id,
-                ..Default::default()
-            },
-        );
-        let interrupted = interrupt::finish(watcher);
+    py.detach(move || {
+        let result = run_app(title, size, app_id);
         crate::queue::end();
-        interrupted
-    });
-    match interrupted {
+        result
+    })
+}
+
+/// Runs the app on this thread, the main one, until it ends.
+#[cfg(not(any(target_os = "windows", target_os = "emscripten")))]
+fn run_app(title: String, size: (i32, i32), app_id: String) -> PyResult<()> {
+    platform::set_ui_sets(vec![nsh_base::registry()]);
+    let watcher = interrupt::install();
+    let _ = platform::run_app(
+        platform::AppSource::Rust(app_root().app_id(app_id.clone())),
+        platform::AppOptions {
+            title,
+            size,
+            app_id,
+            ..Default::default()
+        },
+    );
+    match interrupt::finish(watcher) {
         Some(err) => Err(err),
         None => Ok(()),
     }
@@ -287,21 +294,5 @@ mod interrupt {
     pub(super) fn finish(watcher: Watcher) -> Option<PyErr> {
         watcher.timer.invalidate();
         watcher.error.borrow_mut().take()
-    }
-}
-
-/// Ctrl-C on Windows: not wired yet.
-#[cfg(target_os = "windows")]
-mod interrupt {
-    use pyo3::prelude::*;
-
-    pub(super) struct Watcher;
-
-    pub(super) fn install() -> Watcher {
-        Watcher
-    }
-
-    pub(super) fn finish(_: Watcher) -> Option<PyErr> {
-        None
     }
 }

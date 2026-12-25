@@ -85,6 +85,13 @@ pub(crate) fn active() -> bool {
     !matches!(queue().state, State::Idle)
 }
 
+/// How many apps have started in this process, plus one: each installs a
+/// pump. Tells whether one that ended had started at all.
+#[cfg(target_os = "windows")]
+pub(crate) fn pumps() -> u64 {
+    queue().next_pump
+}
+
 /// Posts `job` to the engine thread. It runs after what is running now,
 /// in the order posted, marked as inside the engine. Gives the job back if
 /// no app is active.
