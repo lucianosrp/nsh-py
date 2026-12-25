@@ -14,7 +14,8 @@ INDICATOR_CLASS = "h-full rounded-full bg-primary"
 """The indicator. Its width is the value's share of the track."""
 
 INDETERMINATE_CLASS = "w-1/3"
-"""The indicator's width while the extent is unknown."""
+"""The indicator's width while the extent is unknown. The sweep in
+src/elements/progress.rs counts on a third of the track."""
 
 LABEL_CLASS = "mt-1 text-sm text-muted-foreground"
 """The label, under the track."""
@@ -35,7 +36,9 @@ def progress(
 
     `value` is a number, or a callable (a signal, a lambda) that it follows.
     It is held between 0 and `max`. `indeterminate` (a bool or a callable)
-    shows that work is under way with no known end: no value, a short bar.
+    shows that work is under way with no known end: no value, and a short
+    bar that moves from end to end (it rests in the middle if the user asked
+    their system for less motion).
     `class_` takes Tailwind classes for where it sits (`"w-64"`): they go
     on a view around it, as `nsh.checkbox`'s do. `color` is a Tailwind
     colour for the bar instead of the theme's primary one (`"orange-500"`);
