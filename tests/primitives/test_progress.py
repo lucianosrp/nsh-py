@@ -72,3 +72,22 @@ def test_value_that_raises_is_logged(caplog):
     with open(lambda: nsh.view(nsh.progress(broken), nsh.text("still here"))) as app:
         assert app.shows("still here")
     assert "no progress" in caplog.text
+
+
+def test_indeterminate_comes_and_goes():
+    def App():
+        busy, done = nsh.signal(True), nsh.signal(30)
+        return nsh.view(
+            nsh.progress(done, "Working", indeterminate=busy, test_id="bound"),
+            nsh.progress(label="Forever", indeterminate=True, color="orange-500", test_id="fixed"),
+            nsh.button("toggle", on_press=lambda: busy.update(lambda b: not b)),
+            nsh.text(lambda: f"busy is {busy()}"),
+        )
+
+    with open(App) as app:  # the endless animation doesn't keep the app busy
+        for now in ("busy is False", "busy is True"):
+            app.wait_for("id:bound")
+            app.wait_for("id:fixed")
+            assert app.shows("Working") and app.shows("Forever")
+            app.press("toggle")
+            app.wait_for(now)
