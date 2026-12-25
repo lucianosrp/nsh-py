@@ -2,6 +2,8 @@ use pyo3::prelude::*;
 
 mod alert_dialog;
 mod app;
+#[cfg(target_os = "windows")]
+mod app_windows;
 mod asked;
 mod bridge;
 mod each;

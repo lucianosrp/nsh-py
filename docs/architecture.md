@@ -33,6 +33,7 @@ src/
   queue.rs             the engine-thread queue: call_soon, posting jobs      │
   schedule.rs          Effect and Timer: NSH effects and timers for Python   │
   app.rs               run(): the window, the root component, Ctrl-C         │
+  app_windows.rs       run() on Windows: waiting for the app, Ctrl-C         │
   window.rs            quit and window handles (close, hide, minimize)       │
   toast.rs             the app's toasts, over its root                       │
   kernels.rs           number crunching for charts, off the GIL              │
@@ -63,8 +64,8 @@ while waiting on the engine (`py.detach`).
 
 ```
 Python main thread ── nsh.run(App) ──► Rust: py.detach (GIL released) → platform::run_app
-                                       │  GTK/AppKit/Win32 main loop
-                                       │  100 ms GLib timer: Python::attach → check_signals (Ctrl-C)
+                                       │  GTK/AppKit main loop (Windows: see below)
+                                       │  every 100 ms: Python::attach → check_signals (Ctrl-C)
 engine thread "nsh-engine" ──► AppRoot::view → Python App() → Element tree → NSH elements
                                bindings, regions, on_press → bridge::call → Python::attach
 ```
@@ -74,12 +75,17 @@ engine thread "nsh-engine" ──► AppRoot::view → Python App() → Element 
 - All app code runs on the engine thread. NSH's reactive graph is
   thread-local and panics anywhere else.
 - **Ctrl-C:** Python's SIGINT handler only sets a flag. `check_signals`
-  runs it on the main thread, which is busy in the GTK loop, so a GLib
-  timer checks every 100 ms. On `KeyboardInterrupt` it quits the
-  `gio::Application`, and `_core.run` re-raises it; `nsh.run()` catches
-  it and returns, so Ctrl-C closes the app like the window's close button
-  does, with no traceback. macOS and Windows
-  don't have this yet (they need an AppKit/Win32 timer).
+  runs it on the main thread, which is busy in the GTK or AppKit loop, so
+  a timer on that loop checks every 100 ms. On `KeyboardInterrupt` it quits
+  the app, and `_core.run` re-raises it; `nsh.run()` catches it and
+  returns, so Ctrl-C closes the app like the window's close button does,
+  with no traceback.
+- **Windows** (`app_windows.rs`): NSH runs the Win32 loop on a thread of
+  its own, blocks its caller and ends the process when the app has ended.
+  So a helper thread calls it, and the main thread waits and checks for
+  Ctrl-C. When NSH's window thread is done, an object in the app's options
+  is dropped on it: that wakes the main thread and parks the window thread
+  for good, so `nsh.run()` returns and the script goes on.
 - **Other threads:** any Python thread can reach the app through the
   engine-thread queue (next section). `nsh.call_soon(fn, *args)` runs `fn`
   on the engine thread, and signal writes use it.
